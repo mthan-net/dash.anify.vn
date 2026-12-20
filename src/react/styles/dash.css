@@ -534,12 +534,24 @@
   flex: 1;
   padding: 24px;
   overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.adash-content > * {
+  width: 100%;
+  max-width: 960px;
+  margin-inline: auto;
 }
 
 .adash-content.compact {
   padding: 0;
-  display: flex;
-  flex-direction: column;
+  align-items: stretch;
+}
+
+.adash-content.compact > * {
+  max-width: none;
 }
 
 /* Color Scheme Picker */
@@ -596,7 +608,7 @@
 .adash-welcome-card h1 { margin: 0 0 10px; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); }
 .adash-welcome-desc { margin: 0; max-width: 520px; font-size: 14px; line-height: 1.6; color: var(--ink-2); }
 
-.adash-profile-page { display: flex; flex-direction: column; gap: 18px; max-width: 720px; width: 100%; }
+.adash-profile-page { display: flex; flex-direction: column; gap: 18px; max-width: 720px; width: 100%; margin-inline: auto; }
 .adash-profile-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
 .adash-profile-header h2 { margin: 0; font-size: 15px; font-weight: 600; }
 .adash-save-state { font-size: 12px; font-weight: 500; color: var(--ink-3); min-height: 16px; }
@@ -640,7 +652,7 @@
 .adash-act-btn { height: 30px; padding: 0 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-surface); color: var(--ink); font: inherit; font-size: 12.5px; cursor: pointer; margin-left: 6px; }
 .adash-act-btn.danger { color: var(--danger); }
 
-.adash-modules-page { width: 100%; max-width: 960px; display: flex; flex-direction: column; gap: 18px; }
+.adash-modules-page { width: 100%; max-width: 960px; margin-inline: auto; display: flex; flex-direction: column; gap: 18px; }
 .adash-service-header { background: var(--bg-surface); border: 1px solid var(--border); border-radius: 10px; padding: 18px 20px; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .adash-service-title-row { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
 .adash-service-header h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.02em; }
