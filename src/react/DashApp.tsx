@@ -361,20 +361,6 @@ export function DashApp({
     setBootstrap((prev) => (prev ? { ...prev, modules: nextModules } : prev));
   };
 
-  const rootAttrs = {
-    className: `adash-root${embedded ? ' is-embedded' : ''}`,
-    'data-theme': resolvedTheme,
-    'data-scheme': scheme,
-  };
-
-  if (loading || !bootstrap) {
-    return (
-      <div {...rootAttrs}>
-        <div className="adash-loading">{t('common.loading')}</div>
-      </div>
-    );
-  }
-
   const mergedUserSettings = useMemo(
     () => ({
       ...(bootstrap?.userSettings ?? {
@@ -396,6 +382,20 @@ export function DashApp({
     }),
     [bootstrap?.userSettings, resolvedOptions],
   );
+
+  const rootAttrs = {
+    className: `adash-root${embedded ? ' is-embedded' : ''}`,
+    'data-theme': resolvedTheme,
+    'data-scheme': scheme,
+  };
+
+  if (loading || !bootstrap) {
+    return (
+      <div {...rootAttrs}>
+        <div className="adash-loading">{t('common.loading')}</div>
+      </div>
+    );
+  }
 
   if (!bootstrap.user) {
     return (
