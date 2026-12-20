@@ -1,0 +1,1331 @@
+---
+import '../styles/ui.css';
+import ColorSchemePicker from '../components/ColorSchemePicker.astro';
+import { dashApiPath, dashPath, stripBasePath } from '../lib/config';
+import { getActiveLocale, SUPPORTED_LOCALES, t } from '../lib/i18n';
+import { getDashConfig } from '../lib/runtime-config';
+import {
+  loadDashFeatureModules,
+  loadUserServices,
+  resolveUserServiceHref,
+} from '../lib/services';
+import type { DashPageIcon } from '../lib/types';
+
+export interface HeaderTab {
+  href: string;
+  label: string;
+}
+
+interface Props {
+  title?: string;
+  section?: string;
+  tabs?: HeaderTab[];
+  compact?: boolean;
+}
+
+const {
+  title = 'Tổng quan',
+  section = 'Tổng quan',
+  tabs = [],
+  compact = false,
+} = Astro.props;
+
+const dashConfig = getDashConfig();
+const basePath = Astro.locals.dashBasePath ?? dashConfig.basePath;
+const homeUrl = dashConfig.homeUrl;
+const rootHref = dashPath(basePath, '/');
+const profileHref = dashPath(basePath, '/profile');
+const logoutHref = dashPath(basePath, '/logout');
+const exportHref = dashApiPath(basePath, 'export');
+
+const currentPath = Astro.url.pathname.replace(/\/+$/, '') || '/';
+const subPath = stripBasePath(currentPath, basePath);
+const currentUser = Astro.locals.currentUser;
+const displayName = currentUser?.fullName || currentUser?.username || 'Workspace';
+const userInitial = displayName.slice(0, 1).toUpperCase();
+const [featureModules, userServices] = await Promise.all([
+  loadDashFeatureModules(Astro.locals.dashHost, currentUser),
+  loadUserServices(Astro.locals.userApiToken),
+]);
+const userSubtitle =
+  currentUser?.email || (currentUser?.username ? `@${currentUser.username}` : '');
+const locale = getActiveLocale();
+
+type PageIcon = DashPageIcon;
+
+interface NavSubItem {
+  href: string;
+  label: string;
+  icon: PageIcon;
+}
+
+interface NavItem {
+  href: string;
+  label: string;
+  icon: PageIcon;
+  children?: NavSubItem[];
+}
+
+const activeIcon: PageIcon =
+  subPath === '/profile' || subPath.startsWith('/profile/')
+    ? 'profile'
+    : subPath === '/users' || subPath.startsWith('/users/')
+      ? 'users'
+      : subPath === '/routes' ||
+          subPath.startsWith('/routes/') ||
+          subPath === '/domains' ||
+          subPath.startsWith('/domains/')
+        ? 'routes'
+        : subPath === '/themes' || subPath.startsWith('/themes/')
+          ? 'layout'
+          : subPath === '/pages' || subPath.startsWith('/pages/')
+            ? 'pages'
+            : subPath === '/modules' || subPath.startsWith('/modules/')
+              ? 'modules'
+              : subPath === '/catalog' || subPath.startsWith('/catalog/')
+                ? 'products'
+                : subPath === '/sale' ||
+                    subPath.startsWith('/sale/') ||
+                    subPath === '/orders' ||
+                    subPath.startsWith('/orders/')
+                  ? 'orders'
+                  : subPath === '/articles' || subPath.startsWith('/articles/')
+                    ? 'articles'
+                    : subPath === '/services' || subPath.startsWith('/services/')
+                      ? 'services'
+                      : subPath === '/academy' || subPath.startsWith('/academy/')
+                        ? 'academy'
+                        : 'overview';
+
+function resolveServiceNavIcon(slug: string, icon: string): PageIcon {
+  const key = slug.trim().toLowerCase();
+  if (key === 'website') return 'overview';
+  if (key === 'modules') return 'modules';
+  if (icon === 'globe') return 'multisite';
+  if (icon === 'blocks' || icon === 'layers') return 'modules';
+  return 'services';
+}
+
+const moduleChildren: NavSubItem[] = featureModules
+  .filter((m) => m.enabled)
+  .map((m) => ({
+    href: dashPath(basePath, m.subpath),
+    label: m.name,
+    icon: m.icon,
+  }));
+
+const serviceItems: NavItem[] = userServices
+  .filter((s) => s.activated)
+  .map((s) => {
+    const slug = s.slug.trim().toLowerCase();
+    return {
+      href: resolveUserServiceHref(slug, basePath),
+      label:
+        slug === 'website'
+          ? s.name || t('nav.website')
+          : slug === 'modules'
+            ? s.name || t('nav.modules')
+            : s.name,
+      icon: resolveServiceNavIcon(slug, s.icon),
+      ...(slug === 'modules' && moduleChildren.length > 0 ? { children: moduleChildren } : {}),
+    };
+  });
+
+const navGroups: Array<{ label: string; items: NavItem[] }> = [
+  {
+    label: t('nav.menu'),
+    items: [
+      { href: dashPath(basePath, '/domains'), label: 'Domains', icon: 'routes' as const },
+      { href: dashPath(basePath, '/orders'), label: t('user.orders'), icon: 'orders' as const },
+    ],
+  },
+  {
+    label: 'Services',
+    items: serviceItems,
+  },
+].filter((group) => group.items.length > 0);
+---
+
+<!doctype html>
+<html lang={locale}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/png" href="/logo.png" />
+    <link rel="apple-touch-icon" href="/logo.png" />
+    <title>{title} | {t('common.account')}</title>
+    <script is:inline>
+      (function () {
+        try {
+          var saved = localStorage.getItem('user_theme');
+          var pref = saved === 'dark' || saved === 'light' || saved === 'system' ? saved : 'system';
+          var theme =
+            pref === 'dark' || pref === 'light'
+              ? pref
+              : window.matchMedia('(prefers-color-scheme: dark)').matches
+                ? 'dark'
+                : 'light';
+          document.documentElement.dataset.theme = theme;
+          document.documentElement.dataset.themePref = pref;
+
+          var savedScheme = localStorage.getItem('user_scheme');
+          var validSchemes = {
+            corporate: 1,
+            material: 1,
+            saas: 1,
+            flat: 1,
+            spotify: 1,
+            slack: 1,
+            ghibli: 1,
+            nature: 1,
+            leafline: 1,
+            caffeine: 1,
+            vintage: 1,
+            redshift: 1,
+            pastel: 1,
+          };
+          if (savedScheme && validSchemes[savedScheme]) {
+            document.documentElement.dataset.scheme = savedScheme;
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <style is:global>
+      :root,
+      [data-theme='light'] {
+        color-scheme: light;
+        --bg-canvas: #f8fafc;
+        --bg-surface: #ffffff;
+        --bg-elevated: #ffffff;
+        --bg-subtle: #f1f5f9;
+        --bg-hover: #f8fafc;
+        --border: #e2e8f0;
+        --border-strong: #cbd5e1;
+        --ink: #0f172a;
+        --ink-2: #475569;
+        --ink-3: #64748b;
+        --accent: #2563eb;
+        --accent-hover: #1d4ed8;
+        --accent-soft: #eff6ff;
+        --accent-ink: #1d4ed8;
+        --ok: #059669;
+        --ok-soft: #ecfdf5;
+        --ok-border: #a7f3d0;
+        --danger: #dc2626;
+        --danger-soft: #fef2f2;
+        --danger-border: #fecaca;
+        --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+        --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.06);
+      }
+
+      [data-theme='dark'] {
+        color-scheme: dark;
+        --bg-canvas: #0b0f17;
+        --bg-surface: #111827;
+        --bg-elevated: #172033;
+        --bg-subtle: #1e293b;
+        --bg-hover: #172033;
+        --border: #1e293b;
+        --border-strong: #334155;
+        --ink: #f8fafc;
+        --ink-2: #cbd5e1;
+        --ink-3: #94a3b8;
+        --accent: #3b82f6;
+        --accent-hover: #2563eb;
+        --accent-soft: rgba(59, 130, 246, 0.14);
+        --accent-ink: #60a5fa;
+        --ok: #34d399;
+        --ok-soft: rgba(16, 185, 129, 0.12);
+        --ok-border: rgba(16, 185, 129, 0.3);
+        --danger: #f87171;
+        --danger-soft: rgba(239, 68, 68, 0.12);
+        --danger-border: rgba(239, 68, 68, 0.3);
+        --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.35);
+        --shadow-sm: 0 4px 14px rgba(0, 0, 0, 0.4);
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        min-height: 100%;
+        background: var(--bg-canvas);
+        color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          "Helvetica Neue", Arial, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+
+      button,
+      input,
+      textarea,
+      select {
+        font: inherit;
+      }
+
+      .tabular {
+        font-variant-numeric: tabular-nums;
+      }
+
+      .admin-shell {
+        display: grid;
+        grid-template-columns: 180px minmax(0, 1fr);
+        min-height: 100vh;
+      }
+
+      .admin-shell.is-compact {
+        height: 100vh;
+        height: 100dvh;
+        overflow: hidden;
+      }
+
+      .admin-shell.is-compact .admin-main {
+        height: 100vh;
+        height: 100dvh;
+        min-height: 0;
+        overflow: hidden;
+      }
+
+      .admin-sidebar {
+        position: sticky;
+        top: 0;
+        height: 100vh;
+        background: var(--bg-surface);
+        border-right: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        z-index: 30;
+      }
+
+      .brand {
+        height: 56px;
+        padding: 0 14px;
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        gap: 9px;
+      }
+
+      .brand-logo {
+        width: 28px;
+        height: 28px;
+        object-fit: contain;
+        display: block;
+        flex-shrink: 0;
+      }
+
+      .brand-mark {
+        width: 26px;
+        height: 26px;
+        border-radius: 7px;
+        background: var(--accent);
+        color: #ffffff;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 13px;
+        font-weight: 700;
+        flex-shrink: 0;
+      }
+
+      .brand-meta {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+      }
+
+      .brand-name {
+        font-size: 13px;
+        font-weight: 700;
+        line-height: 1.15;
+        color: var(--ink);
+      }
+
+      .brand-sub {
+        font-size: 10.5px;
+        color: var(--ink-3);
+        line-height: 1.2;
+      }
+
+      .sidebar-body {
+        flex: 1;
+        overflow-y: auto;
+        padding: 12px 10px 28px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+
+      .nav-section {
+        padding: 0 8px 6px;
+        font-size: 10.5px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--ink-3);
+      }
+
+      .nav-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .nav-link {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding: 7px 9px;
+        border-radius: 7px;
+        border: none;
+        background: transparent;
+        color: var(--ink-2);
+        font-size: 13px;
+        font-weight: 500;
+        text-align: left;
+        cursor: pointer;
+        transition: background 0.12s ease, color 0.12s ease;
+      }
+
+      .nav-link:hover {
+        background: var(--bg-subtle);
+        color: var(--ink);
+      }
+
+      .nav-link.active {
+        background: var(--accent-soft);
+        color: var(--accent-ink);
+        font-weight: 600;
+      }
+
+      .nav-link svg {
+        width: 16px;
+        height: 16px;
+        flex-shrink: 0;
+        opacity: 0.85;
+      }
+
+      .nav-sublist {
+        list-style: none;
+        margin: 3px 0 4px 16px;
+        padding: 0 0 0 8px;
+        border-left: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .nav-sublink {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        padding: 5px 8px;
+        border-radius: 6px;
+        color: var(--ink-3);
+        font-size: 12.5px;
+        font-weight: 500;
+        transition: background 0.12s ease, color 0.12s ease;
+      }
+
+      .nav-sublink:hover {
+        background: var(--bg-subtle);
+        color: var(--ink);
+      }
+
+      .nav-sublink.active {
+        background: var(--accent-soft);
+        color: var(--accent-ink);
+        font-weight: 600;
+      }
+
+      .nav-sublink svg {
+        width: 14px;
+        height: 14px;
+        flex-shrink: 0;
+        opacity: 0.8;
+      }
+
+      .sidebar-footer {
+        position: relative;
+        margin-top: auto;
+        padding: 10px 14px 12px;
+        background: var(--bg-surface);
+        flex-shrink: 0;
+      }
+
+      .sidebar-footer::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 100%;
+        height: 28px;
+        background: linear-gradient(to top, var(--bg-surface), transparent);
+        pointer-events: none;
+      }
+
+      .user-menu {
+        position: relative;
+      }
+
+      .user-card {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0;
+        border: none;
+        border-radius: 0;
+        background: transparent;
+      }
+
+      .user-avatar {
+        width: 28px;
+        height: 28px;
+        border-radius: 999px;
+        background: var(--accent-soft);
+        color: var(--accent-ink);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12px;
+        font-weight: 700;
+        flex-shrink: 0;
+      }
+
+      .user-info {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .user-name {
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--ink);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .user-role {
+        font-size: 10.5px;
+        color: var(--ink-3);
+      }
+
+      .user-gear-wrap {
+        position: relative;
+        flex-shrink: 0;
+      }
+
+      .user-gear-btn {
+        width: 26px;
+        height: 26px;
+        border-radius: 6px;
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--ink-3);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease, transform 160ms ease;
+      }
+
+      .user-gear-btn:hover,
+      .user-menu.open .user-gear-btn {
+        background: var(--bg-surface);
+        border-color: var(--border-strong);
+        color: var(--ink);
+      }
+
+      .user-menu.open .user-gear-btn svg {
+        transform: rotate(45deg);
+      }
+
+      .user-gear-btn svg {
+        width: 15px;
+        height: 15px;
+        transition: transform 160ms ease;
+      }
+
+      .user-dropdown-wrap {
+        position: absolute;
+        left: 0;
+        bottom: calc(100% + 8px);
+        width: 204px;
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        transform: translateY(4px);
+        transition: opacity 130ms ease, transform 130ms ease, visibility 130ms ease;
+        z-index: 40;
+      }
+
+      .user-menu.open .user-dropdown-wrap {
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+        transform: translateY(0);
+      }
+
+      .user-dropdown {
+        background: var(--bg-elevated);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 6px;
+        box-shadow: var(--shadow-sm);
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .dropdown-theme-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 5px 8px;
+        font-size: 12px;
+        color: var(--ink-2);
+      }
+
+      .lang-btn {
+        font-size: 11px;
+        font-weight: 600;
+        width: 28px !important;
+      }
+
+      .theme-switch {
+        display: inline-flex;
+        gap: 2px;
+        padding: 2px;
+        border-radius: 6px;
+        background: var(--bg-subtle);
+      }
+
+      .theme-btn {
+        width: 24px;
+        height: 22px;
+        border: none;
+        border-radius: 5px;
+        background: transparent;
+        color: var(--ink-3);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+      }
+
+      .theme-btn[aria-pressed='true'] {
+        background: var(--bg-surface);
+        color: var(--ink);
+        box-shadow: var(--shadow-xs);
+      }
+
+      .theme-btn svg {
+        width: 13px;
+        height: 13px;
+      }
+
+      .dropdown-divider {
+        height: 1px;
+        background: var(--border);
+        margin: 4px 2px;
+      }
+
+      .logout-btn {
+        color: var(--danger);
+      }
+
+      .logout-btn:hover {
+        background: var(--danger-soft);
+        color: var(--danger);
+      }
+
+      .admin-main {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+      }
+
+      .admin-topbar {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        height: 56px;
+        padding: 0 20px;
+        background: var(--bg-surface);
+        border-bottom: 1px solid var(--border);
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .topbar-left {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+      }
+
+      .mobile-menu-btn {
+        display: none;
+        width: 32px;
+        height: 32px;
+        border-radius: 7px;
+        border: 1px solid var(--border);
+        background: var(--bg-surface);
+        color: var(--ink);
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+      }
+
+      .page-title {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 14.5px;
+        font-weight: 600;
+        color: var(--ink);
+        white-space: nowrap;
+      }
+
+      .page-title svg {
+        width: 17px;
+        height: 17px;
+        color: var(--accent);
+        flex-shrink: 0;
+      }
+
+      .topbar-center {
+        display: flex;
+        justify-content: center;
+      }
+
+      .topbar-tabs {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 3px;
+        border-radius: 8px;
+        background: var(--bg-subtle);
+      }
+
+      .topbar-tab {
+        padding: 5px 12px;
+        border-radius: 6px;
+        font-size: 12.5px;
+        font-weight: 500;
+        color: var(--ink-2);
+        transition: background 0.12s ease, color 0.12s ease;
+      }
+
+      .topbar-tab:hover {
+        color: var(--ink);
+      }
+
+      .topbar-tab.active {
+        background: var(--bg-surface);
+        color: var(--accent-ink);
+        font-weight: 600;
+        box-shadow: var(--shadow-xs);
+      }
+
+      .topbar-right {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 6px;
+      }
+
+      .icon-btn {
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--bg-surface);
+        color: var(--ink-2);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+      }
+
+      .icon-btn:hover {
+        background: var(--bg-subtle);
+        color: var(--ink);
+      }
+
+      .icon-btn svg {
+        width: 16px;
+        height: 16px;
+      }
+
+      .topbar-download-btn {
+        height: 32px;
+        padding: 0 11px;
+        border-radius: 7px;
+        border: 1px solid var(--border);
+        background: var(--bg-surface);
+        color: var(--ink);
+        font-size: 12.5px;
+        font-weight: 500;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        white-space: nowrap;
+        transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+      }
+
+      .topbar-download-btn:hover {
+        background: var(--accent-soft);
+        border-color: var(--accent);
+        color: var(--accent-ink);
+      }
+
+      .topbar-download-btn svg {
+        width: 14px;
+        height: 14px;
+        flex-shrink: 0;
+      }
+
+      @media (max-width: 640px) {
+        .topbar-download-btn span {
+          display: none;
+        }
+        .topbar-download-btn {
+          width: 32px;
+          padding: 0;
+          justify-content: center;
+        }
+      }
+
+      .admin-content {
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+        flex: 1;
+      }
+
+      .admin-content.compact {
+        padding: 0;
+        gap: 0;
+        min-height: 0;
+        overflow: hidden;
+      }
+
+      .panel {
+        background: var(--bg-surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        overflow: hidden;
+      }
+
+      .admin-content.compact .panel {
+        border: none;
+        border-radius: 0;
+      }
+
+      .panel-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        height: 44px;
+        padding: 0 16px;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .panel-header h2 {
+        margin: 0;
+        font-size: 14px;
+        font-weight: 600;
+      }
+
+      .btn-secondary {
+        height: 30px;
+        padding: 0 11px;
+        border-radius: 6px;
+        border: 1px solid var(--border);
+        background: var(--bg-surface);
+        color: var(--ink-2);
+        font-size: 12.5px;
+        font-weight: 500;
+        display: inline-flex;
+        align-items: center;
+        cursor: pointer;
+      }
+
+      .btn-secondary:hover {
+        background: var(--bg-subtle);
+        color: var(--ink);
+      }
+
+      .sidebar-backdrop {
+        display: none;
+      }
+
+      @media (max-width: 820px) {
+        .admin-shell {
+          grid-template-columns: 1fr;
+        }
+
+        .admin-sidebar {
+          position: fixed;
+          left: 0;
+          top: 0;
+          width: 220px;
+          transform: translateX(-100%);
+          transition: transform 0.18s ease;
+        }
+
+        .admin-sidebar.open {
+          transform: translateX(0);
+        }
+
+        .sidebar-backdrop.open {
+          display: block;
+          position: fixed;
+          inset: 0;
+          background: rgba(0, 0, 0, 0.45);
+          z-index: 25;
+        }
+
+        .mobile-menu-btn {
+          display: inline-flex;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+
+    <div class={`admin-shell${compact ? ' is-compact' : ''}`}>
+      <aside id="user-sidebar" class="admin-sidebar" aria-label="Điều hướng tài khoản">
+        <a href={rootHref} class="brand">
+          <img src="/logo.png" alt="Anify" class="brand-logo" width="28" height="28" />
+          <span class="brand-meta">
+            <span class="brand-name">{t('common.account')}</span>
+            <span class="brand-sub">{t('nav.memberPortal')}</span>
+          </span>
+        </a>
+
+        <div class="sidebar-body">
+          {navGroups.map((group) => (
+            <div class="nav-group">
+              <div class="nav-section">{group.label}</div>
+              <ul class="nav-list">
+                {group.items.map((item) => {
+                  const isActive =
+                    item.href === rootHref
+                      ? currentPath === rootHref
+                      : currentPath === item.href || currentPath.startsWith(`${item.href}/`);
+                  return (
+                    <li>
+                      <a
+                        href={item.href}
+                        class={`nav-link${isActive ? ' active' : ''}`}
+                        aria-current={isActive ? 'page' : undefined}
+                      >
+                        {item.icon === 'overview' && (
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="3" width="7" height="9" rx="1.5" />
+                            <rect x="14" y="3" width="7" height="5" rx="1.5" />
+                            <rect x="14" y="12" width="7" height="9" rx="1.5" />
+                            <rect x="3" y="16" width="7" height="5" rx="1.5" />
+                          </svg>
+                        )}
+                        {(item.icon === 'profile' || item.icon === 'users') && (
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                            <circle cx="9" cy="7" r="4" />
+                            <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                          </svg>
+                        )}
+                        {item.icon === 'routes' && (
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="6" cy="19" r="3" />
+                            <path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15" />
+                            <circle cx="18" cy="5" r="3" />
+                          </svg>
+                        )}
+                        {item.icon === 'layout' && (
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="3" width="18" height="18" rx="2" />
+                            <line x1="3" y1="9" x2="21" y2="9" />
+                            <line x1="9" y1="21" x2="9" y2="9" />
+                          </svg>
+                        )}
+                        {item.icon === 'pages' && (
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                            <polyline points="14 2 14 8 20 8" />
+                            <line x1="8" y1="13" x2="16" y2="13" />
+                            <line x1="8" y1="17" x2="13" y2="17" />
+                          </svg>
+                        )}
+                        {item.icon === 'products' && (
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+                            <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+                            <line x1="12" y1="22.08" x2="12" y2="12" />
+                          </svg>
+                        )}
+                        {item.icon === 'orders' && (
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+                            <line x1="3" y1="6" x2="21" y2="6" />
+                            <path d="M16 10a4 4 0 0 1-8 0" />
+                          </svg>
+                        )}
+                        {item.icon === 'articles' && (
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2" />
+                            <path d="M18 14h-8" />
+                            <path d="M15 18h-5" />
+                            <path d="M10 6h8v4h-8V6Z" />
+                          </svg>
+                        )}
+                        {item.icon === 'services' && (
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="2" y="7" width="20" height="14" rx="2" />
+                            <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
+                          </svg>
+                        )}
+                        {item.icon === 'academy' && (
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
+                            <path d="M6 12v5c3 3 9 3 12 0v-5" />
+                          </svg>
+                        )}
+                        {item.icon === 'modules' && (
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                            <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                            <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                            <rect x="14" y="14" width="7" height="7" rx="1.5" />
+                          </svg>
+                        )}
+                        {item.icon === 'multisite' && (
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="9" />
+                            <line x1="3" y1="12" x2="21" y2="12" />
+                            <path d="M12 3a14.5 14.5 0 0 0 0 18 14.5 14.5 0 0 0 0-18" />
+                          </svg>
+                        )}
+                        <span>{item.label}</span>
+                      </a>
+                      {item.children && item.children.length > 0 && (
+                        <ul class="nav-sublist">
+                          {item.children.map((child) => {
+                            const isChildActive =
+                              currentPath === child.href || currentPath.startsWith(`${child.href}/`);
+                            return (
+                              <li>
+                                <a
+                                  href={child.href}
+                                  class={`nav-sublink${isChildActive ? ' active' : ''}`}
+                                  aria-current={isChildActive ? 'page' : undefined}
+                                >
+                                  {child.icon === 'products' && (
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                      <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+                                      <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+                                      <line x1="12" y1="22.08" x2="12" y2="12" />
+                                    </svg>
+                                  )}
+                                  {child.icon === 'orders' && (
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                      <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+                                      <line x1="3" y1="6" x2="21" y2="6" />
+                                      <path d="M16 10a4 4 0 0 1-8 0" />
+                                    </svg>
+                                  )}
+                                  {child.icon === 'articles' && (
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                      <path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2" />
+                                      <path d="M18 14h-8" />
+                                      <path d="M15 18h-5" />
+                                      <path d="M10 6h8v4h-8V6Z" />
+                                    </svg>
+                                  )}
+                                  {child.icon === 'services' && (
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                      <rect x="2" y="7" width="20" height="14" rx="2" />
+                                      <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
+                                    </svg>
+                                  )}
+                                  {child.icon === 'academy' && (
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                      <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
+                                      <path d="M6 12v5c3 3 9 3 12 0v-5" />
+                                    </svg>
+                                  )}
+                                  <span>{child.label}</span>
+                                </a>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </div>
+
+        <div class="sidebar-footer">
+          <div id="user-menu" class="user-menu">
+            <div class="user-card">
+              <span class="user-avatar">{userInitial}</span>
+              <span class="user-info">
+                <span class="user-name">{displayName}</span>
+                <span class="user-role">{userSubtitle}</span>
+              </span>
+              <div class="user-gear-wrap">
+                <div class="user-dropdown-wrap" role="menu">
+                  <div class="user-dropdown">
+                    <div class="dropdown-theme-row">
+                      <span>{t('common.theme')}</span>
+                      <div class="theme-switch" role="group" aria-label={t('common.theme')}>
+                        <button type="button" class="theme-btn" data-set-theme="light" title={t('common.lightMode')} aria-pressed="false">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="4" />
+                            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+                          </svg>
+                        </button>
+                        <button type="button" class="theme-btn" data-set-theme="dark" title={t('common.darkMode')} aria-pressed="false">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+                          </svg>
+                        </button>
+                      </div>
+                    </div>
+                    <div class="dropdown-theme-row">
+                      <span>{t('common.language')}</span>
+                      <div class="theme-switch" role="group" aria-label={t('common.language')}>
+                        {SUPPORTED_LOCALES.map((loc) => (
+                          <button
+                            type="button"
+                            class={`theme-btn lang-btn${locale === loc.code ? ' active' : ''}`}
+                            data-set-locale={loc.code}
+                            title={loc.label}
+                            aria-pressed={locale === loc.code}
+                          >
+                            {loc.short}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div class="dropdown-divider" role="separator"></div>
+                    <a
+                      href={profileHref}
+                      class={`nav-link${currentPath === profileHref ? ' active' : ''}`}
+                      role="menuitem"
+                    >
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                        <circle cx="12" cy="7" r="4" />
+                      </svg>
+                      <span>{t('nav.profile')}</span>
+                    </a>
+                    <div class="dropdown-divider" role="separator"></div>
+                    <form method="POST" action={logoutHref} style="margin:0;">
+                      <button type="submit" class="nav-link logout-btn" role="menuitem">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                          <polyline points="16 17 21 12 16 7" />
+                          <line x1="21" y1="12" x2="9" y2="12" />
+                        </svg>
+                        <span>{t('common.signOut')}</span>
+                      </button>
+                    </form>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  id="user-menu-trigger"
+                  class="user-gear-btn"
+                  title="Tùy chọn tài khoản"
+                  aria-label="Mở menu tùy chọn"
+                  aria-haspopup="menu"
+                  aria-expanded="false"
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="3" />
+                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c0 .69.4 1.31 1.03 1.58.15.06.31.1.48.1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <div class="admin-main">
+        <header class="admin-topbar">
+          <div class="topbar-left">
+            <button
+              type="button"
+              id="mobile-menu-btn"
+              class="mobile-menu-btn"
+              aria-label="Mở menu"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <line x1="3" y1="6" x2="21" y2="6" />
+                <line x1="3" y1="12" x2="21" y2="12" />
+                <line x1="3" y1="18" x2="21" y2="18" />
+              </svg>
+            </button>
+            <div class="page-title">
+              {activeIcon === 'overview' && (
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="3" width="7" height="9" rx="1.5" />
+                  <rect x="14" y="3" width="7" height="5" rx="1.5" />
+                  <rect x="14" y="12" width="7" height="9" rx="1.5" />
+                  <rect x="3" y="16" width="7" height="5" rx="1.5" />
+                </svg>
+              )}
+              {activeIcon === 'profile' && (
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                  <circle cx="12" cy="7" r="4" />
+                </svg>
+              )}
+              {activeIcon === 'orders' && (
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+                  <line x1="3" y1="6" x2="21" y2="6" />
+                  <path d="M16 10a4 4 0 0 1-8 0" />
+                </svg>
+              )}
+              {activeIcon === 'modules' && (
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                  <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                  <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                  <rect x="14" y="14" width="7" height="7" rx="1.5" />
+                </svg>
+              )}
+              <strong>{section}</strong>
+            </div>
+          </div>
+
+          <div class="topbar-center">
+            {tabs.length > 0 && (
+              <nav class="topbar-tabs" aria-label="Điều hướng con">
+                {tabs.map((tab) => {
+                  const isTabActive = currentPath === tab.href;
+                  return (
+                    <a
+                      href={tab.href}
+                      class={`topbar-tab${isTabActive ? ' active' : ''}`}
+                      aria-current={isTabActive ? 'page' : undefined}
+                    >
+                      {tab.label}
+                    </a>
+                  );
+                })}
+              </nav>
+            )}
+          </div>
+
+          <div class="topbar-right">
+            <a
+              href={exportHref}
+              class="topbar-download-btn"
+              title={t('user.selfHostDesc')}
+              aria-label={t('user.downloadPackage')}
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              <span>{t('user.downloadPackage')}</span>
+            </a>
+
+            <a href={homeUrl} class="icon-btn" title={t('common.home')} aria-label={t('common.home')}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 10.5L12 3l9 7.5" />
+                <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5" />
+              </svg>
+            </a>
+
+            <ColorSchemePicker storagePrefix="user" defaultScheme="default" />
+          </div>
+        </header>
+
+        <main class={`admin-content${compact ? ' compact' : ''}`}>
+          <slot />
+        </main>
+        <slot name="bottom" />
+      </div>
+    </div>
+
+    <script>
+      const sidebar = document.getElementById('user-sidebar');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      const menuBtn = document.getElementById('mobile-menu-btn');
+      function setDrawer(open: boolean) {
+        sidebar?.classList.toggle('open', open);
+        backdrop?.classList.toggle('open', open);
+      }
+      menuBtn?.addEventListener('click', () => {
+        setDrawer(!sidebar?.classList.contains('open'));
+      });
+      backdrop?.addEventListener('click', () => setDrawer(false));
+
+      const userMenu = document.getElementById('user-menu');
+      const userTrigger = document.getElementById('user-menu-trigger');
+      userTrigger?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isOpen = userMenu?.classList.toggle('open') ?? false;
+        userTrigger.setAttribute('aria-expanded', String(isOpen));
+      });
+      document.addEventListener('click', (e) => {
+        if (userMenu && !userMenu.contains(e.target as Node)) {
+          userMenu.classList.remove('open');
+          userTrigger?.setAttribute('aria-expanded', 'false');
+        }
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          userMenu?.classList.remove('open');
+          userTrigger?.setAttribute('aria-expanded', 'false');
+        }
+      });
+
+      document.querySelectorAll('[data-set-locale]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const nextLocale = btn.getAttribute('data-set-locale');
+          if (!nextLocale) return;
+          document.cookie = `anify_locale=${encodeURIComponent(nextLocale)}; path=/; max-age=31536000; samesite=lax`;
+          window.location.reload();
+        });
+      });
+    </script>
+  </body>
+</html>

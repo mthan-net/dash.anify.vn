@@ -1,0 +1,218 @@
+---
+import DashLayout from '../layouts/DashLayout.astro';
+import { dashApiPath } from '../lib/config';
+import { t } from '../lib/i18n';
+import { getDashConfig } from '../lib/runtime-config';
+
+const user = Astro.locals.currentUser!;
+const basePath = Astro.locals.dashBasePath ?? getDashConfig().basePath;
+const profileApiUrl = dashApiPath(basePath, 'profile');
+---
+
+<DashLayout title={t('profile.title')} section={t('profile.title')}>
+  <form
+    id="profile-form"
+    class="profile-page"
+    data-api-url={profileApiUrl}
+    data-msg-saving={t('profile.saving')}
+    data-msg-saved={t('profile.saved')}
+    data-msg-failed={t('profile.saveFailed')}
+  >
+    <div class="profile-header">
+      <h2>{t('profile.personalInfo')}</h2>
+      <span id="save-state" class="save-state" aria-live="polite"></span>
+    </div>
+
+    <div class="form-fields">
+      <div class="field-grid">
+        <div class="field">
+          <label for="username">{t('auth.username')}</label>
+          <input id="username" type="text" value={user.username} disabled />
+        </div>
+
+        <div class="field">
+          <label for="fullName">{t('auth.fullName')}</label>
+          <input id="fullName" name="fullName" type="text" value={user.fullName} />
+        </div>
+      </div>
+
+      <div class="field-grid">
+        <div class="field">
+          <label for="email">{t('auth.email')}</label>
+          <input id="email" name="email" type="email" value={user.email} />
+        </div>
+
+        <div class="field">
+          <label for="phone">{t('auth.phone')}</label>
+          <input id="phone" name="phone" type="text" value={user.phone} />
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="password">{t('profile.newPassword')}</label>
+        <input
+          id="password"
+          name="password"
+          type="password"
+          autocomplete="new-password"
+          placeholder={t('profile.newPasswordPlaceholder')}
+        />
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="btn-primary">{t('profile.saveChanges')}</button>
+      </div>
+    </div>
+  </form>
+</DashLayout>
+
+<script>
+  const form = document.getElementById('profile-form') as HTMLFormElement;
+  const saveState = document.getElementById('save-state') as HTMLSpanElement;
+  const apiUrl = form.dataset.apiUrl || '/_api/profile';
+  const msgSaving = form.dataset.msgSaving || 'Saving...';
+  const msgSaved = form.dataset.msgSaved || 'Saved';
+  const msgFailed = form.dataset.msgFailed || 'Save failed';
+
+  function setSaveState(text: string, type: 'idle' | 'ok' | 'error' = 'idle') {
+    saveState.textContent = text;
+    saveState.className = `save-state ${type}`;
+  }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    setSaveState(msgSaving, 'idle');
+    const fd = new FormData(form);
+    const payload: Record<string, string> = {
+      fullName: String(fd.get('fullName') || ''),
+      email: String(fd.get('email') || ''),
+      phone: String(fd.get('phone') || ''),
+    };
+    const password = String(fd.get('password') || '');
+    if (password) payload.password = password;
+
+    try {
+      const res = await fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || msgFailed);
+      (document.getElementById('password') as HTMLInputElement).value = '';
+      setSaveState(msgSaved, 'ok');
+    } catch (err) {
+      setSaveState(err instanceof Error ? err.message : msgFailed, 'error');
+    }
+  });
+</script>
+
+<style>
+  .profile-page {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    max-width: 720px;
+    margin: 0 auto;
+    width: 100%;
+  }
+
+  .profile-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .profile-header h2 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .save-state {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink-3);
+  }
+
+  .save-state.ok {
+    color: var(--ok);
+  }
+
+  .save-state.error {
+    color: var(--danger);
+  }
+
+  .form-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .field-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .field label {
+    display: block;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--ink-2);
+    margin-bottom: 6px;
+  }
+
+  .field input {
+    width: 100%;
+    padding: 9px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-surface);
+    color: var(--ink);
+    font: inherit;
+    font-size: 13.5px;
+    outline: none;
+  }
+
+  .field input:disabled {
+    background: var(--bg-subtle);
+    color: var(--ink-3);
+  }
+
+  .field input:focus:not(:disabled) {
+    border-color: var(--accent);
+  }
+
+  .form-actions {
+    display: flex;
+    justify-content: flex-end;
+    padding-top: 4px;
+  }
+
+  .btn-primary {
+    height: 34px;
+    padding: 0 14px;
+    border-radius: 7px;
+    border: none;
+    background: var(--accent);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .btn-primary:hover {
+    background: var(--accent-hover);
+  }
+
+  @media (max-width: 640px) {
+    .field-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

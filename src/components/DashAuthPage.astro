@@ -1,0 +1,959 @@
+---
+import type { AuthRequestState } from '../lib/auth-page';
+import { dashPath } from '../lib/config';
+import { getPrimaryDomain } from '../lib/env';
+import { getActiveLocale, t } from '../lib/i18n';
+import { getDashConfig } from '../lib/runtime-config';
+
+interface Props {
+  auth: AuthRequestState;
+}
+
+const { auth } = Astro.props;
+const { mode, error, notice, identifier, safeNext, userSettings } = auth;
+
+const dashConfig = getDashConfig();
+const basePath = Astro.locals.dashBasePath ?? dashConfig.basePath;
+const homeUrl = dashConfig.homeUrl;
+const brandInfo = Astro.locals.dashHost?.getBrandInfo
+  ? await Astro.locals.dashHost.getBrandInfo()
+  : { storeName: dashConfig.brandName, tagline: '' };
+const locale = getActiveLocale();
+const nextLocale = locale === 'en' ? 'vi' : 'en';
+const brandName = brandInfo.storeName?.trim() || dashConfig.brandName || 'Anify';
+const primaryDomain = getPrimaryDomain() || Astro.url.hostname;
+const loginHref = dashPath(basePath, '/login');
+const registerHref = dashPath(basePath, '/register');
+
+const loginMethodLabels: Record<string, string> = {
+  username: t('auth.username'),
+  email: t('auth.email'),
+  phone: t('auth.phone'),
+};
+const activeLabels = userSettings.loginMethods
+  .map((m) => loginMethodLabels[m])
+  .filter(Boolean);
+const orWord = t('auth.or');
+const identifierLabel =
+  activeLabels.length <= 1
+    ? activeLabels[0] || t('auth.username')
+    : activeLabels.length === 2
+      ? `${activeLabels[0]} ${orWord} ${activeLabels[1]}`
+      : `${activeLabels.slice(0, -1).join(', ')} ${orWord} ${activeLabels[activeLabels.length - 1]}`;
+
+const nextQuery = safeNext ? `?next=${encodeURIComponent(safeNext)}` : '';
+---
+
+<!doctype html>
+<html lang={locale} class="ani-auth-page">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/png" href="/logo.png" />
+    <link rel="apple-touch-icon" href="/logo.png" />
+    <title>{mode === 'register' ? t('auth.registerTitle') : t('auth.loginTitle')} | {brandName}</title>
+    <script is:inline>
+      (function () {
+        try {
+          var saved = localStorage.getItem('user_theme');
+          var theme =
+            saved === 'dark' || saved === 'light'
+              ? saved
+              : window.matchMedia('(prefers-color-scheme: dark)').matches
+                ? 'dark'
+                : 'light';
+          document.documentElement.dataset.theme = theme;
+        } catch (e) {}
+      })();
+    </script>
+    <style>
+      html.ani-auth-page,
+      html.ani-auth-page[data-theme='light'] {
+        color-scheme: light;
+        --bg-page: #ffffff;
+        --bg-surface: #ffffff;
+        --bg-subtle: #f1f5f9;
+        --bg-input: #ffffff;
+        --border: #e2e8f0;
+        --border-strong: #cbd5e1;
+        --ink: #0f172a;
+        --ink-2: #475569;
+        --ink-3: #64748b;
+        --accent: #2563eb;
+        --accent-hover: #1d4ed8;
+        --accent-ring: rgba(37, 99, 235, 0.16);
+        --danger: #dc2626;
+        --danger-soft: #fef2f2;
+        --danger-border: #fecaca;
+        --ok: #059669;
+        --ok-soft: #ecfdf5;
+        --ok-border: #a7f3d0;
+      }
+
+      html.ani-auth-page[data-theme='dark'] {
+        color-scheme: dark;
+        --bg-page: #0b0f17;
+        --bg-surface: #111827;
+        --bg-subtle: #1e293b;
+        --bg-input: #0f172a;
+        --border: #1e293b;
+        --border-strong: #334155;
+        --ink: #f8fafc;
+        --ink-2: #cbd5e1;
+        --ink-3: #94a3b8;
+        --accent: #3b82f6;
+        --accent-hover: #60a5fa;
+        --accent-ring: rgba(59, 130, 246, 0.25);
+        --danger: #f87171;
+        --danger-soft: rgba(239, 68, 68, 0.12);
+        --danger-border: rgba(239, 68, 68, 0.3);
+        --ok: #34d399;
+        --ok-soft: rgba(16, 185, 129, 0.12);
+        --ok-border: rgba(16, 185, 129, 0.3);
+      }
+
+      html.ani-auth-page,
+      body.ani-auth-body {
+        margin: 0;
+        padding: 0;
+        min-height: 100%;
+        background: var(--bg-page);
+        color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .ani-auth-shell,
+      .ani-auth-shell *,
+      .ani-auth-shell *::before,
+      .ani-auth-shell *::after {
+        box-sizing: border-box;
+      }
+
+      .ani-auth-shell {
+        min-height: 100vh;
+        min-height: 100dvh;
+        display: grid;
+        grid-template-columns: minmax(360px, 44%) minmax(0, 1fr);
+      }
+
+      /* Left Brand Showcase */
+      .ani-auth-aside {
+        position: relative;
+        overflow: hidden;
+        background: #0f172a;
+        color: #f8fafc;
+        padding: 36px 44px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        border-right: 1px solid rgba(255, 255, 255, 0.08);
+      }
+
+      .ani-auth-aside::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background-image:
+          radial-gradient(circle at 18% 18%, rgba(59, 130, 246, 0.22), transparent 48%),
+          radial-gradient(circle at 85% 82%, rgba(99, 102, 241, 0.14), transparent 50%),
+          linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+        background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+        pointer-events: none;
+      }
+
+      .ani-aside-top,
+      .ani-aside-body,
+      .ani-brand-logo {
+        width: 34px;
+        height: 34px;
+        object-fit: contain;
+        display: block;
+        flex-shrink: 0;
+      }
+
+      .ani-aside-foot {
+        position: relative;
+        z-index: 1;
+      }
+
+      .ani-aside-brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 11px;
+        color: #ffffff;
+        text-decoration: none;
+      }
+
+      .ani-brand-mark {
+        width: 34px;
+        height: 34px;
+        border-radius: 9px;
+        background: #2563eb;
+        color: #ffffff;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 15px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+
+      .ani-brand-name {
+        font-size: 16px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+
+      .ani-aside-body {
+        max-width: 400px;
+        margin: auto 0;
+        padding: 32px 0;
+      }
+
+      .ani-aside-body h1 {
+        margin: 0 0 12px;
+        font-size: 28px;
+        font-weight: 700;
+        line-height: 1.25;
+        letter-spacing: -0.03em;
+        color: #ffffff;
+      }
+
+      .ani-aside-desc {
+        margin: 0 0 28px;
+        font-size: 14.5px;
+        line-height: 1.6;
+        color: #94a3b8;
+      }
+
+      .ani-feature-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      .ani-feature-list li {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-size: 13.5px;
+        color: #cbd5e1;
+      }
+
+      .ani-feature-ico {
+        width: 28px;
+        height: 28px;
+        border-radius: 7px;
+        background: rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(255, 255, 255, 0.09);
+        color: #60a5fa;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+      }
+
+      .ani-feature-ico svg {
+        width: 15px;
+        height: 15px;
+      }
+
+      .ani-brand-logo {
+        width: 34px;
+        height: 34px;
+        object-fit: contain;
+        display: block;
+        flex-shrink: 0;
+      }
+
+      .ani-aside-foot {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 12.5px;
+        color: #64748b;
+      }
+
+      /* Right Auth Column */
+      .ani-auth-main {
+        display: flex;
+        flex-direction: column;
+        min-height: 100vh;
+        min-height: 100dvh;
+        padding: 20px 28px 32px;
+      }
+
+      .ani-auth-topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .ani-back-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--ink-3);
+        text-decoration: none;
+        padding: 6px 10px;
+        border-radius: 7px;
+        transition: color 120ms ease, background-color 120ms ease;
+      }
+
+      .ani-back-btn:hover {
+        color: var(--ink);
+        background: var(--bg-subtle);
+      }
+
+      .ani-back-btn svg {
+        width: 15px;
+        height: 15px;
+      }
+
+      .ani-topbar-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .ani-lang-btn {
+        height: 34px;
+        padding: 0 10px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--bg-surface);
+        color: var(--ink-2);
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background-color 120ms ease, border-color 120ms ease;
+      }
+
+      .ani-lang-btn:hover {
+        background: var(--bg-subtle);
+        border-color: var(--border-strong);
+      }
+
+      .ani-theme-btn {
+        width: 34px;
+        height: 34px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--bg-surface);
+        color: var(--ink-2);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: background-color 120ms ease, border-color 120ms ease;
+      }
+
+      .ani-theme-btn:hover {
+        background: var(--bg-subtle);
+        border-color: var(--border-strong);
+      }
+
+      .ani-theme-btn svg {
+        width: 16px;
+        height: 16px;
+      }
+
+      .ani-icon-sun {
+        display: none;
+      }
+
+      html.ani-auth-page[data-theme='dark'] .ani-icon-sun {
+        display: block;
+      }
+
+      html.ani-auth-page[data-theme='dark'] .ani-icon-moon {
+        display: none;
+      }
+
+      .ani-auth-center {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px 0;
+      }
+
+      .ani-auth-box {
+        width: 100%;
+        max-width: 392px;
+      }
+
+      .ani-mobile-brand {
+        display: none;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 24px;
+        text-decoration: none;
+        color: var(--ink);
+      }
+
+      .ani-auth-head {
+        margin-bottom: 22px;
+      }
+
+      .ani-auth-head h2 {
+        margin: 0 0 6px;
+        font-size: 24px;
+        font-weight: 700;
+        letter-spacing: -0.025em;
+        color: var(--ink);
+      }
+
+      .ani-auth-head p {
+        margin: 0;
+        font-size: 13.5px;
+        color: var(--ink-3);
+        line-height: 1.5;
+      }
+
+      .ani-tabs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 4px;
+        padding: 4px;
+        border-radius: 10px;
+        background: var(--bg-subtle);
+        margin-bottom: 20px;
+      }
+
+      .ani-tab {
+        text-align: center;
+        padding: 8px 12px;
+        border-radius: 7px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--ink-3);
+        text-decoration: none;
+        transition: color 120ms ease, background-color 120ms ease;
+      }
+
+      .ani-tab:hover {
+        color: var(--ink);
+      }
+
+      .ani-tab.active {
+        background: var(--bg-surface);
+        color: var(--ink);
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+      }
+
+      .ani-alert {
+        display: flex;
+        align-items: flex-start;
+        gap: 9px;
+        padding: 10px 12px;
+        border-radius: 9px;
+        font-size: 13px;
+        line-height: 1.45;
+        margin-bottom: 16px;
+      }
+
+      .ani-alert svg {
+        width: 16px;
+        height: 16px;
+        flex-shrink: 0;
+        margin-top: 1px;
+      }
+
+      .ani-alert-error {
+        background: var(--danger-soft);
+        border: 1px solid var(--danger-border);
+        color: var(--danger);
+      }
+
+      .ani-alert-notice {
+        background: var(--ok-soft);
+        border: 1px solid var(--ok-border);
+        color: var(--ok);
+      }
+
+      .ani-form {
+        display: flex;
+        flex-direction: column;
+        gap: 15px;
+      }
+
+      .ani-field-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+
+      .ani-field label {
+        display: block;
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--ink-2);
+        margin-bottom: 6px;
+      }
+
+      .ani-req {
+        color: var(--danger);
+      }
+
+      .ani-input-wrap {
+        position: relative;
+        display: flex;
+        align-items: center;
+      }
+
+      .ani-field input {
+        width: 100%;
+        height: 42px;
+        padding: 0 13px;
+        border-radius: 9px;
+        border: 1px solid var(--border-strong);
+        background: var(--bg-input);
+        color: var(--ink);
+        font: inherit;
+        font-size: 14px;
+        outline: none;
+        transition: border-color 140ms ease, box-shadow 140ms ease;
+      }
+
+      .ani-input-wrap input {
+        padding-right: 40px;
+      }
+
+      .ani-field input::placeholder {
+        color: var(--ink-3);
+        opacity: 0.75;
+      }
+
+      .ani-field input:focus {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px var(--accent-ring);
+      }
+
+      .ani-pw-toggle {
+        position: absolute;
+        right: 6px;
+        width: 30px;
+        height: 30px;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: var(--ink-3);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+      }
+
+      .ani-pw-toggle:hover {
+        color: var(--ink);
+        background: var(--bg-subtle);
+      }
+
+      .ani-pw-toggle svg {
+        width: 16px;
+        height: 16px;
+      }
+
+      .ani-pw-toggle .ico-hide {
+        display: none;
+      }
+
+      .ani-pw-toggle[data-shown='true'] .ico-show {
+        display: none;
+      }
+
+      .ani-pw-toggle[data-shown='true'] .ico-hide {
+        display: block;
+      }
+
+      .ani-submit {
+        height: 42px;
+        margin-top: 4px;
+        border-radius: 9px;
+        border: 0;
+        background: var(--accent);
+        color: #ffffff;
+        font: inherit;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background-color 140ms ease, transform 80ms ease;
+      }
+
+      .ani-submit:hover {
+        background: var(--accent-hover);
+      }
+
+      .ani-submit:active {
+        transform: translateY(1px);
+      }
+
+      .ani-submit:disabled {
+        opacity: 0.65;
+        cursor: not-allowed;
+      }
+
+      .ani-auth-alt {
+        margin-top: 20px;
+        text-align: center;
+        font-size: 13px;
+        color: var(--ink-3);
+      }
+
+      .ani-auth-alt a {
+        color: var(--accent);
+        font-weight: 600;
+        text-decoration: none;
+      }
+
+      .ani-auth-alt a:hover {
+        text-decoration: underline;
+      }
+
+      @media (max-width: 920px) {
+        .ani-auth-shell {
+          grid-template-columns: 1fr;
+        }
+
+        .ani-auth-aside {
+          display: none;
+        }
+
+        .ani-mobile-brand {
+          display: inline-flex;
+        }
+
+        .ani-auth-main {
+          padding: 16px 20px 28px;
+        }
+      }
+
+      @media (max-width: 480px) {
+        .ani-field-row {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body class="ani-auth-body">
+    <div id="ani-app" class="ani-wrapper ani-auth-shell">
+      <aside class="ani-auth-aside">
+        <div class="ani-aside-top">
+          <a href={homeUrl} class="ani-aside-brand">
+            <img src="/logo.png" alt={brandName} class="ani-brand-logo" width="34" height="34" />
+            <span class="ani-brand-name">{brandName}</span>
+          </a>
+        </div>
+
+        <div class="ani-aside-body">
+          <h1>{brandName}</h1>
+          <p class="ani-aside-desc">
+            {brandInfo.tagline || t('auth.asideFallback')}
+          </p>
+        </div>
+
+        <div class="ani-aside-foot">
+          <span>{primaryDomain}</span>
+          <span>&copy; {new Date().getFullYear()} {brandName}</span>
+        </div>
+      </aside>
+
+      <main class="ani-auth-main">
+        <div class="ani-auth-topbar">
+          <a href={homeUrl} class="ani-back-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m15 18-6-6 6-6" />
+            </svg>
+            <span>{t('common.home')}</span>
+          </a>
+
+          <div class="ani-topbar-actions">
+            <button
+              type="button"
+              class="ani-lang-btn"
+              data-set-locale={nextLocale}
+              title={t('common.language')}
+              aria-label={t('common.language')}
+            >
+              {locale.toUpperCase()}
+            </button>
+
+            <button
+              type="button"
+              id="ani-auth-theme"
+              class="ani-theme-btn"
+              title={t('common.toggleTheme')}
+              aria-label={t('common.toggleTheme')}
+            >
+              <svg class="ani-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+              </svg>
+              <svg class="ani-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="ani-auth-center">
+          <div class="ani-auth-box">
+            <a href={homeUrl} class="ani-mobile-brand">
+              <img src="/logo.png" alt={brandName} class="ani-brand-logo" width="32" height="32" />
+              <span class="ani-brand-name">{brandName}</span>
+            </a>
+
+            <div class="ani-auth-head">
+              <h2>{mode === 'register' ? t('auth.registerTitle') : t('auth.loginTitle')}</h2>
+              <p>
+                {mode === 'register' ? t('auth.registerSub') : t('auth.loginSub')}
+              </p>
+            </div>
+
+            {userSettings.allowRegistration && (
+              <div class="ani-tabs" role="tablist">
+                <a
+                  href={`${loginHref}${nextQuery}`}
+                  class={`ani-tab${mode === 'login' ? ' active' : ''}`}
+                  role="tab"
+                  aria-selected={mode === 'login'}
+                >
+                  {t('auth.loginTitle')}
+                </a>
+                <a
+                  href={`${registerHref}${nextQuery}`}
+                  class={`ani-tab${mode === 'register' ? ' active' : ''}`}
+                  role="tab"
+                  aria-selected={mode === 'register'}
+                >
+                  {t('auth.registerTitle')}
+                </a>
+              </div>
+            )}
+
+            {error && (
+              <div class="ani-alert ani-alert-error" role="alert">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10" />
+                  <line x1="12" y1="8" x2="12" y2="12" />
+                  <line x1="12" y1="16" x2="12.01" y2="16" />
+                </svg>
+                <span>{error}</span>
+              </div>
+            )}
+
+            {notice && (
+              <div class="ani-alert ani-alert-notice" role="status">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                  <polyline points="22 4 12 14.01 9 11.01" />
+                </svg>
+                <span>{notice}</span>
+              </div>
+            )}
+
+            {mode === 'login' ? (
+              <form method="POST" class="ani-form" id="ani-auth-form">
+                <input type="hidden" name="action" value="login" />
+                <div class="ani-field">
+                  <label for="identifier">{identifierLabel}</label>
+                  <input
+                    id="identifier"
+                    name="identifier"
+                    type="text"
+                    value={identifier}
+                    placeholder={t('auth.enterField', { field: identifierLabel.toLowerCase() })}
+                    required
+                    autofocus
+                    autocomplete="username"
+                  />
+                </div>
+                <div class="ani-field">
+                  <label for="password">{t('auth.password')}</label>
+                  <div class="ani-input-wrap">
+                    <input
+                      id="password"
+                      name="password"
+                      type="password"
+                      placeholder={t('auth.enterPassword')}
+                      required
+                      autocomplete="current-password"
+                    />
+                    <button
+                      type="button"
+                      class="ani-pw-toggle"
+                      data-pw-target="password"
+                      aria-label={t('auth.togglePassword')}
+                    >
+                      <svg class="ico-show" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                        <circle cx="12" cy="12" r="3" />
+                      </svg>
+                      <svg class="ico-hide" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+                        <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+                        <line x1="1" y1="1" x2="23" y2="23" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+                <button type="submit" class="ani-submit">{t('auth.loginTitle')}</button>
+              </form>
+            ) : (
+              <form method="POST" class="ani-form" id="ani-auth-form">
+                <input type="hidden" name="action" value="register" />
+                <div class="ani-field">
+                  <label for="r-username">
+                    {t('auth.username')} <span class="ani-req">*</span>
+                  </label>
+                  <input
+                    id="r-username"
+                    name="username"
+                    type="text"
+                    placeholder="nguyenvana"
+                    required
+                    autofocus
+                    autocomplete="username"
+                  />
+                </div>
+                <div class="ani-field">
+                  <label for="r-fullName">{t('auth.fullName')}</label>
+                  <input
+                    id="r-fullName"
+                    name="fullName"
+                    type="text"
+                    placeholder="Nguyễn Văn A"
+                    autocomplete="name"
+                  />
+                </div>
+                <div class="ani-field-row">
+                  <div class="ani-field">
+                    <label for="r-email">{t('auth.email')}</label>
+                    <input
+                      id="r-email"
+                      name="email"
+                      type="email"
+                      placeholder="you@example.com"
+                      autocomplete="email"
+                    />
+                  </div>
+                  <div class="ani-field">
+                    <label for="r-phone">{t('auth.phone')}</label>
+                    <input
+                      id="r-phone"
+                      name="phone"
+                      type="tel"
+                      placeholder="+84 901 234 567"
+                      autocomplete="tel"
+                    />
+                  </div>
+                </div>
+                <div class="ani-field">
+                  <label for="r-password">
+                    {t('auth.password')} <span class="ani-req">*</span>
+                  </label>
+                  <div class="ani-input-wrap">
+                    <input
+                      id="r-password"
+                      name="password"
+                      type="password"
+                      placeholder={t('auth.minPassword', { min: userSettings.minPasswordLength })}
+                      required
+                      minlength={userSettings.minPasswordLength}
+                      autocomplete="new-password"
+                    />
+                    <button
+                      type="button"
+                      class="ani-pw-toggle"
+                      data-pw-target="r-password"
+                      aria-label={t('auth.togglePassword')}
+                    >
+                      <svg class="ico-show" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                        <circle cx="12" cy="12" r="3" />
+                      </svg>
+                      <svg class="ico-hide" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+                        <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+                        <line x1="1" y1="1" x2="23" y2="23" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+                <button type="submit" class="ani-submit">{t('auth.createAccount')}</button>
+              </form>
+            )}
+
+            {userSettings.allowRegistration && (
+              <div class="ani-auth-alt">
+                {mode === 'login' ? (
+                  <>
+                    {t('auth.noAccount')}{' '}
+                    <a href={`${registerHref}${nextQuery}`}>{t('auth.registerNow')}</a>
+                  </>
+                ) : (
+                  <>
+                    {t('auth.hasAccount')}{' '}
+                    <a href={`${loginHref}${nextQuery}`}>
+                      {t('auth.loginTitle')}
+                    </a>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <script is:inline>
+      (function () {
+        var themeBtn = document.getElementById('ani-auth-theme');
+        themeBtn && themeBtn.addEventListener('click', function () {
+          var root = document.documentElement;
+          var next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+          root.dataset.theme = next;
+          try {
+            localStorage.setItem('user_theme', next);
+          } catch (e) {}
+        });
+
+        document.querySelectorAll('[data-pw-target]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var id = btn.getAttribute('data-pw-target');
+            var input = id ? document.getElementById(id) : null;
+            if (!input) return;
+            var shown = input.type === 'text';
+            input.type = shown ? 'password' : 'text';
+            btn.setAttribute('data-shown', shown ? 'false' : 'true');
+            input.focus();
+          });
+        });
+
+        var form = document.getElementById('ani-auth-form');
+        form && form.addEventListener('submit', function () {
+          var btn = form.querySelector('button[type="submit"]');
+          if (btn) btn.setAttribute('disabled', 'true');
+        });
+
+        document.querySelectorAll('[data-set-locale]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var nextLocale = btn.getAttribute('data-set-locale');
+            if (!nextLocale) return;
+            document.cookie = 'anify_locale=' + encodeURIComponent(nextLocale) + '; path=/; max-age=31536000; samesite=lax';
+            window.location.reload();
+          });
+        });
+      })();
+    </script>
+  </body>
+</html>

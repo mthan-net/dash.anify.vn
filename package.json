@@ -1,0 +1,35 @@
+{
+  "name": "@anify/dash",
+  "version": "0.1.0",
+  "description": "Anify User Dashboard — standalone Astro app and embeddable Astro integration",
+  "type": "module",
+  "exports": {
+    ".": "./src/integration.ts",
+    "./middleware": "./src/middleware.ts",
+    "./config": "./src/lib/config.ts",
+    "./types": "./src/lib/types.ts",
+    "./auth": "./src/lib/auth.ts",
+    "./api": "./src/lib/api.ts",
+    "./services": "./src/lib/services.ts"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "build:node": "DEPLOY_TARGET=node astro build",
+    "build:cloudflare": "DEPLOY_TARGET=cloudflare astro build",
+    "deploy:cloudflare": "DEPLOY_TARGET=cloudflare cf deploy --force",
+    "preview": "astro preview",
+    "astro": "astro"
+  },
+  "dependencies": {
+    "@astrojs/cloudflare": "^15.0.0",
+    "@astrojs/node": "^11.2.0",
+    "astro": "^7.5.0"
+  },
+  "devDependencies": {
+    "cf": "^1.1.0"
+  }
+}
