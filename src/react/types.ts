@@ -140,10 +140,54 @@ export interface DashNavGroup {
   items: DashNavItem[];
 }
 
+export interface DashOptions {
+  /** Allow new users to self-register (default: true) */
+  allowRegistration?: boolean;
+  /** Require admin approval after registration (default: false) */
+  requireApproval?: boolean;
+  /** Allow users to edit their profile fields (default: true) */
+  allowProfileEdit?: boolean;
+  /** Minimum password length (default: 6) */
+  minPasswordLength?: number;
+  /** Allowed login identifiers (default: ['username', 'email', 'phone']) */
+  loginMethods?: LoginMethod[];
+  /** Enable multi-language support & language switcher (default: true). When false, forces `defaultLanguage`. */
+  multiLanguage?: boolean;
+  /** Default language when user has no saved preference or when `multiLanguage` is false (default: 'en') */
+  defaultLanguage?: DashLocale;
+  /** Show color-scheme & theme picker in topbar/auth (default: true) */
+  showThemePicker?: boolean;
+  /** Show language switcher (default: true; automatically false when `multiLanguage` is false) */
+  showLanguageSwitcher?: boolean;
+  /** Show workspace export button in topbar (default: true) */
+  showExportButton?: boolean;
+  /** Default color scheme id when user has no saved preference (default: 'default') */
+  defaultScheme?: string;
+  /** @deprecated Use `defaultLanguage` */
+  defaultLocale?: DashLocale;
+}
+
+export interface ResolvedDashOptions {
+  allowRegistration: boolean;
+  requireApproval: boolean;
+  allowProfileEdit: boolean;
+  minPasswordLength: number;
+  loginMethods: LoginMethod[];
+  multiLanguage: boolean;
+  defaultLanguage: DashLocale;
+  showThemePicker: boolean;
+  showLanguageSwitcher: boolean;
+  showExportButton: boolean;
+  defaultScheme: string;
+  defaultLocale: DashLocale;
+}
+
 export interface DashBootstrapData {
   user: PublicUserRecord | null;
   brand: DashBrandInfo;
   userSettings: DashUserSettings;
+  /** Optional dashboard options returned by GET /dash/options */
+  options?: DashOptions;
   services: UserServiceItem[];
   modules: DashFeatureModule[];
   /** Optional sidebar navigation structure supplied by the host backend */

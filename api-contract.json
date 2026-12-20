@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "contractVersion": "1.0.0",
+  "contractVersion": "1.1.0",
   "package": "@anify/dash",
   "description": "Canonical API contract required by the @anify/dash React client. Any backend implementing these endpoints under a single base `apiUrl` works out of the box with `<DashApp apiUrl=\"...\" />`.",
   "baseUrlExamples": [
@@ -74,6 +74,30 @@
     }
   ],
   "endpoints": [
+    {
+      "id": "dash.options",
+      "method": "GET",
+      "path": "/dash/options",
+      "authRequired": false,
+      "optional": true,
+      "description": "Public dashboard options controlled by the host project's Admin panel (e.g. toggle self-registration, profile editing, theme picker, export button). Fetched on boot before authentication.",
+      "responseSample": {
+        "ok": true,
+        "options": {
+          "allowRegistration": true,
+          "requireApproval": false,
+          "allowProfileEdit": true,
+          "minPasswordLength": 6,
+          "loginMethods": ["username", "email", "phone"],
+          "multiLanguage": true,
+          "defaultLanguage": "en",
+          "showThemePicker": true,
+          "showLanguageSwitcher": true,
+          "showExportButton": true,
+          "defaultScheme": "default"
+        }
+      }
+    },
     {
       "id": "auth.me",
       "method": "GET",

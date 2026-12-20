@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { dashPath, normalizeBasePath, stripBasePath } from '../lib/config';
-import { createDashApiAdapter } from './adapter';
+import { createDashApiAdapter, resolveDashOptions } from './adapter';
 import { DASH_SKINS, type ThemePref } from './ColorSchemePicker';
 import { DashAuthView } from './DashAuthView';
 import { DashLayout } from './DashLayout';
-import { createTranslator, persistLocale, readInitialLocale } from './i18n';
+import { createTranslator, persistLocale, readInitialLocale, readSavedLocale } from './i18n';
 import { DomainsPage } from './pages/DomainsPage';
 import { ModulesPage } from './pages/ModulesPage';
 import { OrdersPage } from './pages/OrdersPage';
@@ -18,6 +18,7 @@ import type {
   DashLocale,
   DashNavExtension,
   DashNavGroup,
+  DashOptions,
   DashPageIcon,
   DashRoutingMode,
   PublicUserRecord,
@@ -35,6 +36,8 @@ export interface DashAppProps {
   brand?: Partial<DashBrandInfo>;
   /** Fetch credentials mode when using `apiUrl` (default 'same-origin') */
   credentials?: RequestCredentials;
+  /** Optional dashboard options (e.g. allowRegistration, showThemePicker). Overrides GET /dash/options. */
+  options?: DashOptions;
   /** Optional custom adapter override (e.g. for desktop IPC / custom SDK) */
   adapter?: DashAdapter;
   /** Mount prefix for history routing: '' for standalone root, '/dash' for embedded web */
@@ -89,9 +92,26 @@ function readInitialScheme(): string {
   return 'default';
 }
 
-function resolveSystemTheme(): 'light' | 'dark' {
-  if (typeof window === 'undefined') return 'light';
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+function readHostDocumentTheme(): 'light' | 'dark' | null {
+  if (typeof document === 'undefined') return null;
+  const dt = document.documentElement.dataset.theme;
+  if (dt === 'dark' || dt === 'light') return dt;
+  const cm = document.documentElement.getAttribute('data-color-mode');
+  if (cm === 'dark' || cm === 'light') return cm;
+  if (document.documentElement.classList.contains('dark')) return 'dark';
+  return null;
+}
+
+function resolveSystemTheme(preferHost = false): 'light' | 'dark' {
+  if (preferHost) {
+    const hostTheme = readHostDocumentTheme();
+    if (hostTheme) return hostTheme;
+  }
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    if (window.matchMedia('(prefers-color-scheme: dark)').matches) return 'dark';
+    if (window.matchMedia('(prefers-color-scheme: light)').matches) return 'light';
+  }
+  return readHostDocumentTheme() ?? 'light';
 }
 
 function getSectionMeta(
@@ -117,6 +137,7 @@ export function DashApp({
   apiUrl = '',
   brand,
   credentials,
+  options: propOptions,
   adapter: customAdapter,
   basePath: rawBasePath = '',
   routing = 'history',
@@ -152,21 +173,92 @@ export function DashApp({
   const [subPath, setSubPath] = useState<string>(readCurrentSubPath);
   const [bootstrap, setBootstrap] = useState<DashBootstrapData | null>(initialBootstrap);
   const [loading, setLoading] = useState<boolean>(!initialBootstrap);
-  const [locale, setLocale] = useState<DashLocale>(() => initialLocale ?? readInitialLocale('vi'));
+  const [userLocale, setUserLocale] = useState<DashLocale | null>(() =>
+    initialLocale ?? readSavedLocale(),
+  );
   const [themePref, setThemePref] = useState<ThemePref>(readInitialThemePref);
-  const [systemTheme, setSystemTheme] = useState<'light' | 'dark'>(resolveSystemTheme);
+  const [systemTheme, setSystemTheme] = useState<'light' | 'dark'>(() =>
+    resolveSystemTheme(embedded),
+  );
   const [scheme, setScheme] = useState<string>(readInitialScheme);
 
+  const resolvedOptions = useMemo(
+    () =>
+      resolveDashOptions(
+        bootstrap?.userSettings
+          ? {
+              allowRegistration: bootstrap.userSettings.allowRegistration,
+              requireApproval: bootstrap.userSettings.requireApproval,
+              allowProfileEdit: bootstrap.userSettings.allowProfileEdit,
+              minPasswordLength: bootstrap.userSettings.minPasswordLength,
+              loginMethods: bootstrap.userSettings.loginMethods,
+            }
+          : undefined,
+        bootstrap?.options,
+        propOptions,
+      ),
+    [bootstrap?.userSettings, bootstrap?.options, propOptions],
+  );
+
+  const locale: DashLocale = resolvedOptions.multiLanguage
+    ? (userLocale ?? readInitialLocale(resolvedOptions.defaultLanguage))
+    : resolvedOptions.defaultLanguage;
   const resolvedTheme: 'light' | 'dark' = themePref === 'system' ? systemTheme : themePref;
   const t = createTranslator(locale);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const handler = (e: MediaQueryListEvent) => setSystemTheme(e.matches ? 'dark' : 'light');
-    mq.addEventListener('change', handler);
-    return () => mq.removeEventListener('change', handler);
-  }, []);
+    const syncDetectedTheme = () => setSystemTheme(resolveSystemTheme(embedded));
+    syncDetectedTheme();
+
+    const mq =
+      typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-color-scheme: dark)')
+        : null;
+    if (mq) {
+      if (typeof mq.addEventListener === 'function') {
+        mq.addEventListener('change', syncDetectedTheme);
+      } else if (typeof mq.addListener === 'function') {
+        mq.addListener(syncDetectedTheme);
+      }
+    }
+
+    let observer: MutationObserver | null = null;
+    if (embedded && typeof MutationObserver !== 'undefined' && typeof document !== 'undefined') {
+      observer = new MutationObserver(syncDetectedTheme);
+      observer.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['data-theme', 'data-color-mode', 'class'],
+      });
+    }
+
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'user_theme' && (e.newValue === 'light' || e.newValue === 'dark' || e.newValue === 'system')) {
+        setThemePref(e.newValue);
+      } else if (e.key === 'user_scheme' && e.newValue && VALID_SCHEMES.has(e.newValue)) {
+        setScheme(e.newValue);
+      }
+    };
+    window.addEventListener('storage', onStorage);
+
+    return () => {
+      if (mq) {
+        if (typeof mq.removeEventListener === 'function') {
+          mq.removeEventListener('change', syncDetectedTheme);
+        } else if (typeof mq.removeListener === 'function') {
+          mq.removeListener(syncDetectedTheme);
+        }
+      }
+      observer?.disconnect();
+      window.removeEventListener('storage', onStorage);
+    };
+  }, [embedded]);
+
+  useEffect(() => {
+    if (embedded || typeof document === 'undefined') return;
+    document.documentElement.dataset.theme = resolvedTheme;
+    document.documentElement.style.colorScheme = resolvedTheme;
+  }, [embedded, resolvedTheme]);
 
   useEffect(() => {
     if (routing !== 'history' || typeof window === 'undefined') return;
@@ -224,7 +316,8 @@ export function DashApp({
   };
 
   const handleLocaleChange = (nextLocale: DashLocale) => {
-    setLocale(nextLocale);
+    if (!resolvedOptions.multiLanguage) return;
+    setUserLocale(nextLocale);
     persistLocale(nextLocale);
   };
 
@@ -282,15 +375,39 @@ export function DashApp({
     );
   }
 
+  const mergedUserSettings = useMemo(
+    () => ({
+      ...(bootstrap?.userSettings ?? {
+        allowRegistration: true,
+        requireApproval: false,
+        allowProfileEdit: true,
+        allowAvatarUpload: true,
+        minPasswordLength: 6,
+        sessionTtlDays: 30,
+        defaultRoleId: 'member',
+        loginMethods: ['username', 'email', 'phone'] as const,
+        loginRedirectPath: '/',
+      }),
+      allowRegistration: resolvedOptions.allowRegistration,
+      requireApproval: resolvedOptions.requireApproval,
+      allowProfileEdit: resolvedOptions.allowProfileEdit,
+      minPasswordLength: resolvedOptions.minPasswordLength,
+      loginMethods: resolvedOptions.loginMethods,
+    }),
+    [bootstrap?.userSettings, resolvedOptions],
+  );
+
   if (!bootstrap.user) {
     return (
       <div {...rootAttrs}>
         <DashAuthView
           initialMode={subPath === '/register' ? 'register' : 'login'}
           brand={bootstrap.brand}
-          userSettings={bootstrap.userSettings}
+          userSettings={mergedUserSettings}
           locale={locale}
           homeUrl={homeUrl}
+          showThemePicker={resolvedOptions.showThemePicker}
+          showLanguageSwitcher={resolvedOptions.showLanguageSwitcher}
           resolvedTheme={resolvedTheme}
           onToggleTheme={() => handleThemePrefChange(resolvedTheme === 'dark' ? 'light' : 'dark')}
           onLocaleChange={handleLocaleChange}
@@ -356,6 +473,7 @@ export function DashApp({
           user={bootstrap.user}
           locale={locale}
           adapter={adapter}
+          allowEdit={resolvedOptions.allowProfileEdit}
           onUserUpdated={handleUserUpdated}
         />
       );
@@ -391,7 +509,9 @@ export function DashApp({
         resolvedTheme={resolvedTheme}
         scheme={scheme}
         homeUrl={homeUrl}
-        exportUrl={adapter.getExportUrl?.() ?? null}
+        exportUrl={resolvedOptions.showExportButton ? (adapter.getExportUrl?.() ?? null) : null}
+        showThemePicker={resolvedOptions.showThemePicker}
+        showLanguageSwitcher={resolvedOptions.showLanguageSwitcher}
         onNavigate={navigate}
         onLocaleChange={handleLocaleChange}
         onThemePrefChange={handleThemePrefChange}

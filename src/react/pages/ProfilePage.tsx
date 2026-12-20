@@ -6,10 +6,17 @@ interface ProfilePageProps {
   user: PublicUserRecord;
   locale: DashLocale;
   adapter: DashAdapter;
+  allowEdit?: boolean;
   onUserUpdated: (user: PublicUserRecord) => void;
 }
 
-export function ProfilePage({ user, locale, adapter, onUserUpdated }: ProfilePageProps) {
+export function ProfilePage({
+  user,
+  locale,
+  adapter,
+  allowEdit = true,
+  onUserUpdated,
+}: ProfilePageProps) {
   const t = createTranslator(locale);
   const [fullName, setFullName] = useState(user.fullName);
   const [email, setEmail] = useState(user.email);
@@ -59,6 +66,7 @@ export function ProfilePage({ user, locale, adapter, onUserUpdated }: ProfilePag
               id="adash-p-fullname"
               type="text"
               value={fullName}
+              disabled={!allowEdit}
               onChange={(e) => setFullName(e.target.value)}
             />
           </div>
@@ -71,6 +79,7 @@ export function ProfilePage({ user, locale, adapter, onUserUpdated }: ProfilePag
               id="adash-p-email"
               type="email"
               value={email}
+              disabled={!allowEdit}
               onChange={(e) => setEmail(e.target.value)}
             />
           </div>
@@ -80,28 +89,33 @@ export function ProfilePage({ user, locale, adapter, onUserUpdated }: ProfilePag
               id="adash-p-phone"
               type="text"
               value={phone}
+              disabled={!allowEdit}
               onChange={(e) => setPhone(e.target.value)}
             />
           </div>
         </div>
 
-        <div className="adash-field">
-          <label htmlFor="adash-p-password">{t('profile.newPassword')}</label>
-          <input
-            id="adash-p-password"
-            type="password"
-            autoComplete="new-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder={t('profile.newPasswordPlaceholder')}
-          />
-        </div>
+        {allowEdit && (
+          <>
+            <div className="adash-field">
+              <label htmlFor="adash-p-password">{t('profile.newPassword')}</label>
+              <input
+                id="adash-p-password"
+                type="password"
+                autoComplete="new-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder={t('profile.newPasswordPlaceholder')}
+              />
+            </div>
 
-        <div className="adash-form-actions">
-          <button type="submit" className="adash-btn-primary">
-            {t('profile.saveChanges')}
-          </button>
-        </div>
+            <div className="adash-form-actions">
+              <button type="submit" className="adash-btn-primary">
+                {t('profile.saveChanges')}
+              </button>
+            </div>
+          </>
+        )}
       </div>
     </form>
   );

@@ -24,6 +24,8 @@ interface DashLayoutProps {
   scheme: string;
   homeUrl?: string;
   exportUrl?: string | null;
+  showThemePicker?: boolean;
+  showLanguageSwitcher?: boolean;
   onNavigate: (subpath: string) => void;
   onLocaleChange: (locale: DashLocale) => void;
   onThemePrefChange: (pref: ThemePref) => void;
@@ -46,6 +48,8 @@ export function DashLayout({
   scheme,
   homeUrl,
   exportUrl,
+  showThemePicker = true,
+  showLanguageSwitcher = true,
   onNavigate,
   onLocaleChange,
   onThemePrefChange,
@@ -150,43 +154,47 @@ export function DashLayout({
               <div className="adash-user-gear-wrap">
                 <div className="adash-user-dropdown-wrap" role="menu">
                   <div className="adash-user-dropdown">
-                    <div className="adash-dropdown-row">
-                      <span>{t('common.theme')}</span>
-                      <div className="adash-seg-group">
-                        <button
-                          type="button"
-                          className={`adash-seg-btn${resolvedTheme === 'light' ? ' active' : ''}`}
-                          onClick={() => onThemePrefChange('light')}
-                          title={t('common.lightMode')}
-                        >
-                          Sáng
-                        </button>
-                        <button
-                          type="button"
-                          className={`adash-seg-btn${resolvedTheme === 'dark' ? ' active' : ''}`}
-                          onClick={() => onThemePrefChange('dark')}
-                          title={t('common.darkMode')}
-                        >
-                          Tối
-                        </button>
-                      </div>
-                    </div>
-                    <div className="adash-dropdown-row">
-                      <span>{t('common.language')}</span>
-                      <div className="adash-seg-group">
-                        {SUPPORTED_LOCALES.map((loc) => (
+                    {showThemePicker && (
+                      <div className="adash-dropdown-row">
+                        <span>{t('common.theme')}</span>
+                        <div className="adash-seg-group">
                           <button
-                            key={loc.code}
                             type="button"
-                            className={`adash-seg-btn${locale === loc.code ? ' active' : ''}`}
-                            onClick={() => onLocaleChange(loc.code)}
-                            title={loc.label}
+                            className={`adash-seg-btn${resolvedTheme === 'light' ? ' active' : ''}`}
+                            onClick={() => onThemePrefChange('light')}
+                            title={t('common.lightMode')}
                           >
-                            {loc.short}
+                            Sáng
                           </button>
-                        ))}
+                          <button
+                            type="button"
+                            className={`adash-seg-btn${resolvedTheme === 'dark' ? ' active' : ''}`}
+                            onClick={() => onThemePrefChange('dark')}
+                            title={t('common.darkMode')}
+                          >
+                            Tối
+                          </button>
+                        </div>
                       </div>
-                    </div>
+                    )}
+                    {showLanguageSwitcher && (
+                      <div className="adash-dropdown-row">
+                        <span>{t('common.language')}</span>
+                        <div className="adash-seg-group">
+                          {SUPPORTED_LOCALES.map((loc) => (
+                            <button
+                              key={loc.code}
+                              type="button"
+                              className={`adash-seg-btn${locale === loc.code ? ' active' : ''}`}
+                              onClick={() => onLocaleChange(loc.code)}
+                              title={loc.label}
+                            >
+                              {loc.short}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                     <div className="adash-dropdown-divider" role="separator" />
                     <button
                       type="button"
@@ -282,12 +290,14 @@ export function DashLayout({
               </a>
             )}
 
-            <ColorSchemePicker
-              themePref={themePref}
-              scheme={scheme}
-              onThemePrefChange={onThemePrefChange}
-              onSchemeChange={onSchemeChange}
-            />
+            {showThemePicker && (
+              <ColorSchemePicker
+                themePref={themePref}
+                scheme={scheme}
+                onThemePrefChange={onThemePrefChange}
+                onSchemeChange={onSchemeChange}
+              />
+            )}
           </div>
         </header>
 

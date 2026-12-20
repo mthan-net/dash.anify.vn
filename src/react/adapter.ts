@@ -5,10 +5,65 @@ import type {
   DashBrandInfo,
   DashDomainItem,
   DashFeatureModule,
+  DashOptions,
   DashUserSettings,
   PublicUserRecord,
+  ResolvedDashOptions,
   UserServiceItem,
 } from './types';
+
+export const DEFAULT_DASH_OPTIONS: ResolvedDashOptions = {
+  allowRegistration: true,
+  requireApproval: false,
+  allowProfileEdit: true,
+  minPasswordLength: 6,
+  loginMethods: ['username', 'email', 'phone'],
+  multiLanguage: true,
+  defaultLanguage: 'en',
+  showThemePicker: true,
+  showLanguageSwitcher: true,
+  showExportButton: true,
+  defaultScheme: 'default',
+  defaultLocale: 'en',
+};
+
+export function resolveDashOptions(
+  ...sources: Array<DashOptions | null | undefined>
+): ResolvedDashOptions {
+  const out: ResolvedDashOptions = {
+    ...DEFAULT_DASH_OPTIONS,
+    loginMethods: [...DEFAULT_DASH_OPTIONS.loginMethods],
+  };
+  for (const src of sources) {
+    if (!src || typeof src !== 'object') continue;
+    if (typeof src.allowRegistration === 'boolean') out.allowRegistration = src.allowRegistration;
+    if (typeof src.requireApproval === 'boolean') out.requireApproval = src.requireApproval;
+    if (typeof src.allowProfileEdit === 'boolean') out.allowProfileEdit = src.allowProfileEdit;
+    if (typeof src.minPasswordLength === 'number' && src.minPasswordLength >= 4) {
+      out.minPasswordLength = Math.floor(src.minPasswordLength);
+    }
+    if (Array.isArray(src.loginMethods) && src.loginMethods.length > 0) {
+      out.loginMethods = src.loginMethods;
+    }
+    if (typeof src.multiLanguage === 'boolean') out.multiLanguage = src.multiLanguage;
+    if (typeof src.showThemePicker === 'boolean') out.showThemePicker = src.showThemePicker;
+    if (typeof src.showLanguageSwitcher === 'boolean')
+      out.showLanguageSwitcher = src.showLanguageSwitcher;
+    if (typeof src.showExportButton === 'boolean') out.showExportButton = src.showExportButton;
+    if (typeof src.defaultScheme === 'string' && src.defaultScheme.trim()) {
+      out.defaultScheme = src.defaultScheme.trim();
+    }
+    const lang = src.defaultLanguage ?? src.defaultLocale;
+    if (lang === 'vi' || lang === 'en') {
+      out.defaultLanguage = lang;
+      out.defaultLocale = lang;
+    }
+  }
+  if (!out.multiLanguage) {
+    out.showLanguageSwitcher = false;
+  }
+  return out;
+}
 
 export const DEFAULT_USER_SETTINGS: DashUserSettings = {
   allowRegistration: true,
@@ -212,8 +267,16 @@ export function createDashApiAdapter(options: DashApiAdapterOptions): DashAdapte
     async getBootstrap(): Promise<DashBootstrapData> {
       let user: PublicUserRecord | null = null;
       let services: UserServiceItem[] = [];
+      let remoteOptions: DashOptions | undefined;
 
       if (apiUrl) {
+        const optRes = await req<{ options?: DashOptions }>('/dash/options', {}, false).catch(
+          () => null,
+        );
+        if (optRes?.ok && optRes.data.options && typeof optRes.data.options === 'object') {
+          remoteOptions = optRes.data.options;
+        }
+
         const hasToken = Boolean(getToken());
         if (hasToken || credentials === 'include' || apiUrl.startsWith('/')) {
           const meRes = await req<{ user?: ApiUserRow }>('/auth/me');
@@ -229,11 +292,20 @@ export function createDashApiAdapter(options: DashApiAdapterOptions): DashAdapte
         }
       }
 
+      const resolved = resolveDashOptions(remoteOptions);
       cachedUser = user;
       return {
         user,
         brand,
-        userSettings: DEFAULT_USER_SETTINGS,
+        options: remoteOptions,
+        userSettings: {
+          ...DEFAULT_USER_SETTINGS,
+          allowRegistration: resolved.allowRegistration,
+          requireApproval: resolved.requireApproval,
+          allowProfileEdit: resolved.allowProfileEdit,
+          minPasswordLength: resolved.minPasswordLength,
+          loginMethods: resolved.loginMethods,
+        },
         services,
         modules: buildModulesFromUser(user),
         apiReady: Boolean(apiUrl && user),

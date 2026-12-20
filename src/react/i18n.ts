@@ -172,8 +172,8 @@ export function createTranslator(locale: DashLocale) {
   };
 }
 
-export function readInitialLocale(fallback: DashLocale = 'vi'): DashLocale {
-  if (typeof document === 'undefined') return fallback;
+export function readSavedLocale(): DashLocale | null {
+  if (typeof document === 'undefined') return null;
   const match =
     document.cookie.match(/(?:^|;\s*)dash_locale=(vi|en)(?:;|$)/) ??
     document.cookie.match(/(?:^|;\s*)anify_locale=(vi|en)(?:;|$)/);
@@ -184,7 +184,11 @@ export function readInitialLocale(fallback: DashLocale = 'vi'): DashLocale {
   } catch {
     // ignore
   }
-  return fallback;
+  return null;
+}
+
+export function readInitialLocale(fallback: DashLocale = 'en'): DashLocale {
+  return readSavedLocale() ?? fallback;
 }
 
 export function persistLocale(locale: DashLocale): void {
