@@ -164,7 +164,7 @@ export function DashLayout({
                             onClick={() => onThemePrefChange('light')}
                             title={t('common.lightMode')}
                           >
-                            Sáng
+                            {t('common.light')}
                           </button>
                           <button
                             type="button"
@@ -172,7 +172,7 @@ export function DashLayout({
                             onClick={() => onThemePrefChange('dark')}
                             title={t('common.darkMode')}
                           >
-                            Tối
+                            {t('common.dark')}
                           </button>
                         </div>
                       </div>
@@ -223,8 +223,8 @@ export function DashLayout({
                 <button
                   type="button"
                   className="adash-gear-btn"
-                  title="Tùy chọn tài khoản"
-                  aria-label="Mở menu tùy chọn"
+                  title={t('common.accountOptions')}
+                  aria-label={t('common.accountOptions')}
                   aria-haspopup="menu"
                   aria-expanded={userMenuOpen}
                   onClick={(e) => {
@@ -249,7 +249,7 @@ export function DashLayout({
             <button
               type="button"
               className="adash-mobile-menu-btn"
-              aria-label="Mở menu"
+              aria-label={t('common.openMenu')}
               onClick={() => setDrawerOpen((v) => !v)}
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
@@ -292,6 +292,7 @@ export function DashLayout({
 
             {showThemePicker && (
               <ColorSchemePicker
+                locale={locale}
                 themePref={themePref}
                 scheme={scheme}
                 onThemePrefChange={onThemePrefChange}

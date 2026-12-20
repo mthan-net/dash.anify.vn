@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { createTranslator } from './i18n';
+import type { DashLocale } from './types';
 
 export type ThemePref = 'light' | 'dark' | 'system';
 
@@ -20,6 +22,7 @@ export const DASH_SKINS = [
 ] as const;
 
 interface ColorSchemePickerProps {
+  locale: DashLocale;
   themePref: ThemePref;
   scheme: string;
   onThemePrefChange: (pref: ThemePref) => void;
@@ -27,11 +30,13 @@ interface ColorSchemePickerProps {
 }
 
 export function ColorSchemePicker({
+  locale,
   themePref,
   scheme,
   onThemePrefChange,
   onSchemeChange,
 }: ColorSchemePickerProps) {
+  const t = createTranslator(locale);
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -58,8 +63,8 @@ export function ColorSchemePicker({
       <button
         type="button"
         className="adash-icon-btn adash-scheme-trigger"
-        title="Chọn skin & chế độ màu"
-        aria-label="Chọn skin và chế độ màu"
+        title={t('common.chooseScheme')}
+        aria-label={t('common.chooseScheme')}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={(e) => {
@@ -77,9 +82,9 @@ export function ColorSchemePicker({
         <span className="adash-scheme-dot" aria-hidden="true" />
       </button>
 
-      <div className="adash-scheme-popover" role="dialog" aria-label="Color Scheme">
+      <div className="adash-scheme-popover" role="dialog" aria-label={t('common.colorScheme')}>
         <div className="adash-scheme-section">
-          <div className="adash-scheme-label">Chế độ màu</div>
+          <div className="adash-scheme-label">{t('common.colorMode')}</div>
           <div className="adash-scheme-mode-group" role="group">
             {(['light', 'dark', 'system'] as const).map((pref) => (
               <button
@@ -89,7 +94,7 @@ export function ColorSchemePicker({
                 aria-pressed={themePref === pref}
                 onClick={() => onThemePrefChange(pref)}
               >
-                <span>{pref === 'light' ? 'Sáng' : pref === 'dark' ? 'Tối' : 'Hệ thống'}</span>
+                <span>{pref === 'light' ? t('common.light') : pref === 'dark' ? t('common.dark') : t('common.system')}</span>
               </button>
             ))}
           </div>
@@ -98,7 +103,7 @@ export function ColorSchemePicker({
         <div className="adash-scheme-divider" role="separator" />
 
         <div className="adash-scheme-section">
-          <div className="adash-scheme-label">Color Scheme</div>
+          <div className="adash-scheme-label">{t('common.colorScheme')}</div>
           <div className="adash-scheme-grid" role="group">
             {DASH_SKINS.map((s) => (
               <button

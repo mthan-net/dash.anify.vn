@@ -1,12 +1,15 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import type { DashAdapter, DashDomainItem } from '../types';
+import { createTranslator } from '../i18n';
+import type { DashAdapter, DashDomainItem, DashLocale } from '../types';
 
 interface DomainsPageProps {
   apiReady: boolean;
+  locale: DashLocale;
   adapter: DashAdapter;
 }
 
-export function DomainsPage({ apiReady, adapter }: DomainsPageProps) {
+export function DomainsPage({ apiReady, locale, adapter }: DomainsPageProps) {
+  const t = createTranslator(locale);
   const [domains, setDomains] = useState<DashDomainItem[]>([]);
   const [loading, setLoading] = useState(apiReady);
   const [hostname, setHostname] = useState('');
@@ -33,15 +36,15 @@ export function DomainsPage({ apiReady, adapter }: DomainsPageProps) {
     e.preventDefault();
     const host = hostname.trim();
     if (!host) return;
-    setMsg({ text: 'Đang đăng ký tên miền...', isErr: false });
+    setMsg({ text: t('domains.adding'), isErr: false });
     const res = await adapter.addDomain({ hostname: host, is_primary: isPrimary });
     if (!res.ok) {
-      setMsg({ text: res.error || 'Không thể thêm tên miền.', isErr: true });
+      setMsg({ text: res.error || t('domains.addFailed'), isErr: true });
       return;
     }
     setHostname('');
     setIsPrimary(false);
-    setMsg({ text: 'Đã thêm tên miền.', isErr: false });
+    setMsg({ text: t('domains.added'), isErr: false });
     await reload();
   };
 
@@ -50,21 +53,21 @@ export function DomainsPage({ apiReady, adapter }: DomainsPageProps) {
     const res = await adapter.checkDomain(id);
     setBusyId(null);
     if (!res.ok) {
-      setMsg({ text: res.error || 'Kiểm tra thất bại.', isErr: true });
+      setMsg({ text: res.error || t('domains.checkFailed'), isErr: true });
       return;
     }
     await reload();
   };
 
   const handleDelete = async (id: string) => {
-    if (typeof window !== 'undefined' && !window.confirm('Xóa tên miền này khỏi hệ thống?')) {
+    if (typeof window !== 'undefined' && !window.confirm(t('domains.deleteConfirm'))) {
       return;
     }
     setBusyId(id);
     const res = await adapter.deleteDomain(id);
     setBusyId(null);
     if (!res.ok) {
-      setMsg({ text: res.error || 'Xóa thất bại.', isErr: true });
+      setMsg({ text: res.error || t('domains.deleteFailed'), isErr: true });
       return;
     }
     await reload();
@@ -73,13 +76,11 @@ export function DomainsPage({ apiReady, adapter }: DomainsPageProps) {
   return (
     <section className="adash-panel">
       <div className="adash-panel-header">
-        <h2>Tên miền tùy chỉnh</h2>
+        <h2>{t('domains.title')}</h2>
       </div>
 
       {!apiReady ? (
-        <div className="adash-empty-box">
-          Chưa kết nối tới API quản lý tên miền. Vui lòng đăng nhập lại hoặc cấu hình API endpoint.
-        </div>
+        <div className="adash-empty-box">{t('domains.apiNotConnected')}</div>
       ) : (
         <>
           <form className="adash-add-row" onSubmit={handleAdd}>
@@ -97,10 +98,10 @@ export function DomainsPage({ apiReady, adapter }: DomainsPageProps) {
                 checked={isPrimary}
                 onChange={(e) => setIsPrimary(e.target.checked)}
               />
-              <span>Domain chính</span>
+              <span>{t('domains.primary')}</span>
             </label>
             <button type="submit" className="adash-btn-primary">
-              Thêm tên miền
+              {t('domains.add')}
             </button>
           </form>
 
@@ -110,28 +111,28 @@ export function DomainsPage({ apiReady, adapter }: DomainsPageProps) {
             <table className="adash-table">
               <thead>
                 <tr>
-                  <th>Hostname</th>
-                  <th>Trạng thái</th>
-                  <th>SSL</th>
-                  <th>Xác thực DNS</th>
-                  <th className="num">Thao tác</th>
+                  <th>{t('domains.colHostname')}</th>
+                  <th>{t('domains.colStatus')}</th>
+                  <th>{t('domains.colSsl')}</th>
+                  <th>{t('domains.colDns')}</th>
+                  <th className="num">{t('domains.colActions')}</th>
                 </tr>
               </thead>
               <tbody>
                 {loading ? (
                   <tr>
-                    <td colSpan={5} className="adash-empty">Đang tải...</td>
+                    <td colSpan={5} className="adash-empty">{t('common.loading')}</td>
                   </tr>
                 ) : domains.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="adash-empty">Chưa có tên miền nào.</td>
+                    <td colSpan={5} className="adash-empty">{t('domains.empty')}</td>
                   </tr>
                 ) : (
                   domains.map((d) => (
                     <tr key={d.id}>
                       <td>
                         <strong className="adash-mono">{d.hostname}</strong>
-                        {d.is_primary && <span className="adash-tag">Chính</span>}
+                        {d.is_primary && <span className="adash-tag">{t('domains.primaryTag')}</span>}
                       </td>
                       <td>
                         <span className={`adash-pill ${d.status}`}>{d.status}</span>
@@ -154,7 +155,7 @@ export function DomainsPage({ apiReady, adapter }: DomainsPageProps) {
                           disabled={busyId === d.id}
                           onClick={() => void handleCheck(d.id)}
                         >
-                          Kiểm tra
+                          {t('domains.check')}
                         </button>
                         <button
                           type="button"
@@ -162,7 +163,7 @@ export function DomainsPage({ apiReady, adapter }: DomainsPageProps) {
                           disabled={busyId === d.id}
                           onClick={() => void handleDelete(d.id)}
                         >
-                          Xóa
+                          {t('domains.delete')}
                         </button>
                       </td>
                     </tr>

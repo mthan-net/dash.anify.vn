@@ -314,7 +314,7 @@ export function DashAuthView({
                     onClick={() => setShowPw((v) => !v)}
                     aria-label={t('auth.togglePassword')}
                   >
-                    {showPw ? 'Ẩn' : 'Hiện'}
+                    {showPw ? t('common.hide') : t('common.show')}
                   </button>
                 </div>
               </div>

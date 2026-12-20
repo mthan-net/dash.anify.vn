@@ -1,10 +1,12 @@
 import { useState } from 'react';
+import { createTranslator } from '../i18n';
 import { DashIcon } from '../icons';
-import type { DashAdapter, DashFeatureModule, UserServiceItem } from '../types';
+import type { DashAdapter, DashFeatureModule, DashLocale, UserServiceItem } from '../types';
 
 interface ModulesPageProps {
   modules: DashFeatureModule[];
   services: UserServiceItem[];
+  locale: DashLocale;
   adapter: DashAdapter;
   onModulesChange: (modules: DashFeatureModule[]) => void;
   onNavigate: (subpath: string) => void;
@@ -13,10 +15,12 @@ interface ModulesPageProps {
 export function ModulesPage({
   modules,
   services,
+  locale,
   adapter,
   onModulesChange,
   onNavigate,
 }: ModulesPageProps) {
+  const t = createTranslator(locale);
   const [saveState, setSaveState] = useState<{ text: string; type: 'idle' | 'ok' | 'error' }>({
     text: '',
     type: 'idle',
@@ -28,17 +32,17 @@ export function ModulesPage({
   const handleToggle = async (key: string, nextVal: boolean) => {
     const nextList = modules.map((m) => (m.key === key ? { ...m, enabled: nextVal } : m));
     onModulesChange(nextList);
-    setSaveState({ text: 'Đang lưu...', type: 'idle' });
+    setSaveState({ text: t('modules.saving'), type: 'idle' });
 
     const payload: Record<string, boolean> = {};
     for (const m of nextList) payload[m.key] = m.enabled;
 
     const res = await adapter.saveModules(payload);
     if (!res.ok) {
-      setSaveState({ text: res.error || 'Lưu thất bại', type: 'error' });
+      setSaveState({ text: res.error || t('modules.saveFailed'), type: 'error' });
       return;
     }
-    setSaveState({ text: 'Đã lưu', type: 'ok' });
+    setSaveState({ text: t('modules.saved'), type: 'ok' });
   };
 
   return (
@@ -46,19 +50,19 @@ export function ModulesPage({
       <section className="adash-service-header">
         <div className="adash-service-header-main">
           <div className="adash-service-title-row">
-            <h1>{modulesService?.name || 'Modules'}</h1>
+            <h1>{modulesService?.name || t('nav.modules')}</h1>
             <span className="adash-status-badge">
               <span className="adash-status-dot" aria-hidden="true" />
-              Đang kích hoạt
+              {t('modules.activeBadge')}
             </span>
           </div>
           <p className="adash-service-desc">
-            {modulesService?.summary || 'Hệ thống module nghiệp vụ mở rộng cho workspace.'}
+            {modulesService?.summary || t('modules.defaultSummary')}
           </p>
         </div>
         <div className="adash-service-header-meta">
           <span className="adash-meta-count adash-tabular">
-            {enabledCount}/{modules.length} đang bật
+            {t('modules.enabledCount', { active: enabledCount, total: modules.length })}
           </span>
           <span className={`adash-save-state ${saveState.type}`} aria-live="polite">
             {saveState.text}
@@ -68,7 +72,7 @@ export function ModulesPage({
 
       <div className="adash-modules-grid">
         {modules.length === 0 ? (
-          <div className="adash-empty-box">Chưa có module nào khả dụng trong workspace này.</div>
+          <div className="adash-empty-box">{t('modules.empty')}</div>
         ) : (
           modules.map((mod) => (
             <div
@@ -80,7 +84,7 @@ export function ModulesPage({
                   <DashIcon name={mod.icon} />
                 </div>
 
-                <label className="adash-toggle-switch" aria-label={`Bật hoặc tắt ${mod.name}`}>
+                <label className="adash-toggle-switch" aria-label={mod.name}>
                   <input
                     type="checkbox"
                     checked={mod.enabled}
@@ -91,13 +95,15 @@ export function ModulesPage({
               </div>
 
               <div className="adash-module-body">
-                <div className="adash-module-name">{mod.name}</div>
+                <div className="adash-module-name">
+                  {t(`mod.${mod.key}`) !== `mod.${mod.key}` ? t(`mod.${mod.key}`) : mod.name}
+                </div>
                 <div className="adash-module-desc">{mod.description}</div>
               </div>
 
               <div className="adash-module-footer">
                 <span className="adash-module-state">
-                  {mod.enabled ? 'Đang bật' : 'Đang tắt'}
+                  {mod.enabled ? t('modules.on') : t('modules.off')}
                 </span>
                 {mod.enabled && (
                   <button
@@ -105,7 +111,7 @@ export function ModulesPage({
                     className="adash-module-open-link"
                     onClick={() => onNavigate(mod.subpath)}
                   >
-                    Mở module
+                    {t('modules.open')}
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M5 12h14" />
                       <path d="m12 5 7 7-7 7" />

@@ -465,7 +465,7 @@ export function DashApp({
     navigate,
   });
 
-  let pageNode: ReactNode = customNode ?? <OverviewPage user={bootstrap.user} />;
+  let pageNode: ReactNode = customNode ?? <OverviewPage user={bootstrap.user} locale={locale} />;
   if (customNode === null || customNode === undefined) {
     if (effectivePath === '/profile' || effectivePath.startsWith('/profile/')) {
       pageNode = (
@@ -478,12 +478,13 @@ export function DashApp({
         />
       );
     } else if (effectivePath === '/domains' || effectivePath.startsWith('/domains/')) {
-      pageNode = <DomainsPage apiReady={bootstrap.apiReady} adapter={adapter} />;
+      pageNode = <DomainsPage apiReady={bootstrap.apiReady} locale={locale} adapter={adapter} />;
     } else if (effectivePath === '/modules' || effectivePath.startsWith('/modules/')) {
       pageNode = (
         <ModulesPage
           modules={bootstrap.modules}
           services={bootstrap.services}
+          locale={locale}
           adapter={adapter}
           onModulesChange={handleModulesChange}
           onNavigate={navigate}
