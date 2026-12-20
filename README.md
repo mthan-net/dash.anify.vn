@@ -1,69 +1,45 @@
-# Universal Dashboard UI (`@anify/dash`)
+# Universal Dashboard Client (`@anify/dash`)
 
-Vendor-neutral **React 19 + TypeScript + CSS** User Dashboard that works completely independently of any specific backend.
+Vendor-neutral **Pure React 19** User Dashboard client. Zero server code, zero Astro/Node dependencies.
 
-Import it into **any web or desktop project** and connect it to **your own internal API**:
+Wrap it with **anything** (Vite, Astro, Next.js, Electron, CEF desktop app...) and pass **one `apiUrl`** pointing to a backend that implements [`api-contract.json`](./api-contract.json).
 
-1. **Any React App (Vite, Next.js, Electron, Tauri, etc.)** — import `<DashApp />` and pass your own `DashAdapter` or `createSameOriginApiAdapter({ apiBasePath: '/api/my-dash' })` or `createRestApiAdapter({ apiUrl })`.
-2. **Any Astro App** — mount under `/dash` (or any `basePath`) via `dashIntegration({ basePath: '/dash', apiBasePath: '/api/dash', injectDefaultApiRoutes: false })` to use your host app's internal API routes directly.
-3. **Standalone SPA** — `npm run build` outputs a static Vite bundle (`dist/`).
-
-## 1. Using with Your Own Internal API (React)
+## Usage
 
 ```tsx
-import { DashApp, createSameOriginApiAdapter } from '@anify/dash/react';
+import { DashApp } from '@anify/dash';
 import '@anify/dash/styles.css';
-
-// Option A: Same-origin internal API (cookies/session)
-const adapter = createSameOriginApiAdapter({ apiBasePath: '/api/dash' });
-
-// Option B: Custom adapter calling any internal SDK / IPC / tRPC / GraphQL
-// const adapter: DashAdapter = { getBootstrap, login, register, logout, ... };
 
 export function MyDashboard() {
   return (
     <DashApp
-      adapter={adapter}
-      routing="history" // or "memory" for desktop/embedded panels
+      apiUrl="https://api.example.com/v1"
       basePath="/dash"
-      embedded={false}
-      extraNavItems={[
-        { subpath: '/billing', label: 'Billing', icon: 'orders', group: 'Workspace' },
+      brand={{ storeName: 'My App', logoUrl: '/logo.png' }}
+      homeUrl="/"
+      navGroups={[
+        {
+          label: 'Management',
+          items: [
+            { subpath: '/domains', label: 'Domains', icon: 'routes' },
+            { subpath: '/modules', label: 'Modules', icon: 'modules' },
+          ],
+        },
       ]}
-      renderCustomPage={({ subPath }) =>
-        subPath === '/billing' ? <MyBillingPage /> : null
-      }
     />
   );
 }
 ```
 
-## 2. Using with Your Own Internal API (Astro)
+## API Contract
 
-```js
-import react from '@astrojs/react';
-import { dashIntegration } from '@anify/dash/astro';
+Every endpoint, request body, and response structure required by `<DashApp />` is documented with exact JSON samples in:
 
-export default defineConfig({
-  output: 'server',
-  integrations: [
-    react(),
-    dashIntegration({
-      basePath: '/dash',
-      apiBasePath: '/api/dash',        // point to your own Astro API routes
-      injectDefaultApiRoutes: false,   // disable built-in API routes
-      brandName: 'My App',
-      logoUrl: '/my-logo.png',
-      homeUrl: '/',
-    }),
-  ],
-  vite: {
-    ssr: { noExternal: ['@anify/dash'] },
-  },
-});
-```
+- [`api-contract.json`](./api-contract.json) (also importable via `@anify/dash/api-contract.json`)
 
-## 3. Standalone Development & Build
+Any project using `@anify/dash` simply builds its API according to `api-contract.json` and passes its `apiUrl`.
+
+## Standalone Dev & Build
 
 ```bash
 npm install

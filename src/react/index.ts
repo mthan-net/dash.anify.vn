@@ -1,14 +1,13 @@
 export { DashApp, type DashAppProps } from './DashApp';
 export {
+  createDashApiAdapter,
   createRestApiAdapter,
   createAnifyApiAdapter,
-  createSameOriginApiAdapter,
-  DEFAULT_FALLBACK_SERVICES,
   DEFAULT_USER_SETTINGS,
   mapApiUserRow,
+  type DashApiAdapterOptions,
   type RestApiAdapterOptions,
   type DirectApiAdapterOptions,
-  type SameOriginApiAdapterOptions,
 } from './adapter';
 export { DashLayout } from './DashLayout';
 export { DashAuthView } from './DashAuthView';

@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { dashPath, normalizeBasePath, stripBasePath } from '../lib/config';
+import { createDashApiAdapter } from './adapter';
 import { DASH_SKINS, type ThemePref } from './ColorSchemePicker';
 import { DashAuthView } from './DashAuthView';
 import { DashLayout } from './DashLayout';
@@ -12,6 +13,7 @@ import { ProfilePage } from './pages/ProfilePage';
 import type {
   DashAdapter,
   DashBootstrapData,
+  DashBrandInfo,
   DashFeatureModule,
   DashLocale,
   DashNavExtension,
@@ -19,10 +21,22 @@ import type {
   DashPageIcon,
   DashRoutingMode,
   PublicUserRecord,
+  UserServiceItem,
 } from './types';
 
 export interface DashAppProps {
-  adapter: DashAdapter;
+  /**
+   * Canonical Base API URL implementing `api-contract.json`
+   * (e.g. 'https://api.example.com/v1' or '/api/dash').
+   * Required unless a custom `adapter` is provided.
+   */
+  apiUrl?: string;
+  /** Optional brand info when using `apiUrl` */
+  brand?: Partial<DashBrandInfo>;
+  /** Fetch credentials mode when using `apiUrl` (default 'same-origin') */
+  credentials?: RequestCredentials;
+  /** Optional custom adapter override (e.g. for desktop IPC / custom SDK) */
+  adapter?: DashAdapter;
   /** Mount prefix for history routing: '' for standalone root, '/dash' for embedded web */
   basePath?: string;
   /** 'history' for web apps, 'memory' for desktop/embedded apps */
@@ -37,8 +51,10 @@ export interface DashAppProps {
   initialBootstrap?: DashBootstrapData | null;
   /** Optional initial locale */
   initialLocale?: DashLocale;
-  /** Sidebar navigation groups supplied by the consumer (empty by default) */
-  navGroups?: DashNavGroup[];
+  /** Sidebar navigation groups supplied by the consumer (empty by default). Accepts static array or builder function. */
+  navGroups?:
+    | DashNavGroup[]
+    | ((ctx: { services: UserServiceItem[]; modules: DashFeatureModule[]; locale: DashLocale }) => DashNavGroup[]);
   /** Optional extra sidebar navigation items appended to navGroups */
   extraNavItems?: DashNavExtension[];
   /** Optional custom page renderer for host-specific routes (return null to fall back to built-in pages) */
@@ -98,7 +114,10 @@ function getSectionMeta(
 }
 
 export function DashApp({
-  adapter,
+  apiUrl = '',
+  brand,
+  credentials,
+  adapter: customAdapter,
   basePath: rawBasePath = '',
   routing = 'history',
   initialPath = '/',
@@ -111,6 +130,16 @@ export function DashApp({
   renderCustomPage,
   onRouteChange,
 }: DashAppProps) {
+  const adapter = useMemo(
+    () =>
+      customAdapter ??
+      createDashApiAdapter({
+        apiUrl,
+        brand,
+        credentials,
+      }),
+    [customAdapter, apiUrl, brand?.storeName, brand?.tagline, brand?.logoUrl, brand?.primaryDomain, credentials],
+  );
   const basePath = normalizeBasePath(rawBasePath);
 
   const readCurrentSubPath = useCallback((): string => {
@@ -276,7 +305,10 @@ export function DashApp({
   const effectivePath =
     subPath === '/login' || subPath === '/register' ? '/' : subPath;
 
-  const baseGroups: DashNavGroup[] = propNavGroups ?? bootstrap.navGroups ?? [];
+  const baseGroups: DashNavGroup[] =
+    typeof propNavGroups === 'function'
+      ? propNavGroups({ services: bootstrap.services, modules: bootstrap.modules, locale })
+      : (propNavGroups ?? bootstrap.navGroups ?? []);
   const mergedNavGroups: DashNavGroup[] = [...baseGroups.map((g) => ({ ...g, items: [...g.items] }))];
   if (extraNavItems && extraNavItems.length > 0) {
     for (const ext of extraNavItems) {

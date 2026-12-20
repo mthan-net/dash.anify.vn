@@ -1,40 +1,3 @@
-export interface DashIntegrationOptions {
-  /**
-   * Mount prefix for all dashboard routes.
-   * Use '' (or '/') for standalone root, or '/dash' when embedded in another Astro app.
-   */
-  basePath?: string;
-  /**
-   * Optional custom internal API base path (e.g. '/api/dash').
-   * Defaults to `${basePath}/_api`.
-   */
-  apiBasePath?: string;
-  /**
-   * Whether the Astro integration should inject the built-in `/_api/*` routes (default: true).
-   * Set to `false` if your host project provides its own internal API endpoints.
-   */
-  injectDefaultApiRoutes?: boolean;
-  /** Default brand name when host does not provide one. */
-  brandName?: string;
-  /** Optional logo image URL (if omitted, a clean monogram badge is rendered). */
-  logoUrl?: string;
-  /** Link for the Home icon in the top bar / auth screen. */
-  homeUrl?: string;
-  /** @deprecated Kept for backwards compatibility */
-  registerMiddleware?: boolean;
-}
-
-/** @deprecated Use DashIntegrationOptions */
-export type AnifyDashOptions = DashIntegrationOptions;
-
-export interface ResolvedDashConfig {
-  basePath: string;
-  apiBasePath: string;
-  brandName: string;
-  logoUrl: string;
-  homeUrl: string;
-}
-
 export function normalizeBasePath(input?: string): string {
   const trimmed = (input || '').trim();
   if (!trimmed || trimmed === '/') return '';
@@ -52,14 +15,6 @@ export function dashPath(basePath: string, subpath = '/'): string {
     return base || '/';
   }
   return `${base}${cleanSub}`;
-}
-
-/**
- * Builds a dash internal API path (`/_api/...` or `/dash/_api/...`).
- */
-export function dashApiPath(basePath: string, endpoint: string): string {
-  const clean = endpoint.replace(/^\/+/, '');
-  return dashPath(basePath, `/_api/${clean}`);
 }
 
 /**

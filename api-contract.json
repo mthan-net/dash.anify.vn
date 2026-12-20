@@ -1,0 +1,434 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "contractVersion": "1.0.0",
+  "package": "@anify/dash",
+  "description": "Canonical API contract required by the @anify/dash React client. Any backend implementing these endpoints under a single base `apiUrl` works out of the box with `<DashApp apiUrl=\"...\" />`.",
+  "baseUrlExamples": [
+    "https://api.example.com/v1",
+    "/api/dash"
+  ],
+  "authentication": {
+    "modes": [
+      {
+        "type": "bearer",
+        "header": "Authorization: Bearer <apiToken>",
+        "notes": "Returned as `apiToken` from POST /auth/login and POST /auth/register. Stored client-side (default localStorage key `dash_api_token`) and sent automatically on every authenticated request."
+      },
+      {
+        "type": "cookie",
+        "notes": "Optional. If your backend sets an HttpOnly session cookie instead of returning `apiToken`, pass `credentials=\"include\"` (cross-origin) or use a same-origin `apiUrl` (e.g. `/api/dash`)."
+      }
+    ],
+    "errorFormat": {
+      "ok": false,
+      "error": "Human-readable error message"
+    }
+  },
+  "builtInViews": [
+    {
+      "subpath": "/",
+      "feature": "overview",
+      "description": "Workspace welcome view for the signed-in user.",
+      "requiredEndpoints": ["GET /auth/me"]
+    },
+    {
+      "subpath": "/login",
+      "feature": "auth",
+      "description": "Sign-in screen shown automatically when unauthenticated.",
+      "requiredEndpoints": ["POST /auth/login"]
+    },
+    {
+      "subpath": "/register",
+      "feature": "auth",
+      "description": "Self-registration screen.",
+      "requiredEndpoints": ["POST /auth/register"]
+    },
+    {
+      "subpath": "/profile",
+      "feature": "profile",
+      "description": "Update fullName, email, phone, and optional password.",
+      "requiredEndpoints": ["GET /auth/me", "PATCH /auth/profile"]
+    },
+    {
+      "subpath": "/domains",
+      "feature": "domains",
+      "description": "List, add, verify DNS/SSL, and delete custom domains.",
+      "requiredEndpoints": [
+        "GET /domains",
+        "POST /domains",
+        "POST /domains/:id/check",
+        "DELETE /domains/:id"
+      ]
+    },
+    {
+      "subpath": "/modules",
+      "feature": "modules",
+      "description": "Toggle workspace feature modules saved in `user.settings.modules`.",
+      "requiredEndpoints": ["GET /auth/me", "GET /services", "PATCH /auth/profile"]
+    },
+    {
+      "subpath": "/orders",
+      "feature": "orders",
+      "description": "Orders overview table (extensible via custom pages).",
+      "requiredEndpoints": ["GET /auth/me"]
+    }
+  ],
+  "endpoints": [
+    {
+      "id": "auth.me",
+      "method": "GET",
+      "path": "/auth/me",
+      "authRequired": true,
+      "description": "Returns the currently authenticated active user. Return HTTP 401 when unauthenticated.",
+      "responseSample": {
+        "ok": true,
+        "user": {
+          "id": "usr_01abc123def4",
+          "username": "nguyenan",
+          "email": "an@example.com",
+          "phone": "0901234567",
+          "full_name": "Nguyen Van An",
+          "role_id": "member",
+          "plan_id": "plan_pro001",
+          "service_ids": ["srv_website", "srv_modules"],
+          "status": "active",
+          "avatar_url": "",
+          "allowed_modules": {
+            "catalog": true,
+            "sale": true,
+            "articles": true,
+            "services": true,
+            "academy": false
+          },
+          "settings": {
+            "modules": {
+              "catalog": true,
+              "sale": true,
+              "articles": false
+            }
+          },
+          "last_login_at": "2026-12-20T05:00:00.000Z",
+          "created_at": "2026-01-10T08:00:00.000Z",
+          "updated_at": "2026-12-20T05:00:00.000Z"
+        }
+      },
+      "errorSample": {
+        "status": 401,
+        "body": {
+          "ok": false,
+          "error": "Unauthorized"
+        }
+      }
+    },
+    {
+      "id": "auth.login",
+      "method": "POST",
+      "path": "/auth/login",
+      "authRequired": false,
+      "description": "Authenticates a user by username, email, or phone (`login`) + `password`. Returns `user` and optional `apiToken`.",
+      "requestSample": {
+        "login": "nguyenan",
+        "password": "secret-password"
+      },
+      "responseSample": {
+        "ok": true,
+        "apiToken": "tok_live_9f8a7b6c5d4e3f2a1b0c",
+        "user": {
+          "id": "usr_01abc123def4",
+          "username": "nguyenan",
+          "email": "an@example.com",
+          "phone": "0901234567",
+          "full_name": "Nguyen Van An",
+          "role_id": "member",
+          "plan_id": "plan_pro001",
+          "service_ids": ["srv_website", "srv_modules"],
+          "status": "active",
+          "avatar_url": "",
+          "allowed_modules": {
+            "catalog": true,
+            "sale": true
+          },
+          "settings": {
+            "modules": {
+              "catalog": true
+            }
+          },
+          "last_login_at": "2026-12-20T05:00:00.000Z",
+          "created_at": "2026-01-10T08:00:00.000Z",
+          "updated_at": "2026-12-20T05:00:00.000Z"
+        }
+      },
+      "errorSample": {
+        "status": 401,
+        "body": {
+          "ok": false,
+          "error": "Thông tin đăng nhập không chính xác."
+        }
+      }
+    },
+    {
+      "id": "auth.register",
+      "method": "POST",
+      "path": "/auth/register",
+      "authRequired": false,
+      "description": "Registers a new user account. If `user.status` is `'invited'`, the UI shows a pending-approval notice instead of signing in immediately.",
+      "requestSample": {
+        "username": "nguyenan",
+        "fullName": "Nguyen Van An",
+        "email": "an@example.com",
+        "phone": "0901234567",
+        "password": "secret-password"
+      },
+      "responseSample": {
+        "ok": true,
+        "apiToken": "tok_live_9f8a7b6c5d4e3f2a1b0c",
+        "user": {
+          "id": "usr_01abc123def4",
+          "username": "nguyenan",
+          "email": "an@example.com",
+          "phone": "0901234567",
+          "full_name": "Nguyen Van An",
+          "role_id": "member",
+          "plan_id": null,
+          "service_ids": [],
+          "status": "active",
+          "avatar_url": "",
+          "allowed_modules": {},
+          "settings": {},
+          "last_login_at": null,
+          "created_at": "2026-12-20T05:00:00.000Z",
+          "updated_at": "2026-12-20T05:00:00.000Z"
+        }
+      },
+      "errorSample": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": "Tên đăng nhập hoặc email đã tồn tại."
+        }
+      }
+    },
+    {
+      "id": "auth.logout",
+      "method": "POST",
+      "path": "/auth/logout",
+      "authRequired": true,
+      "optional": true,
+      "description": "Optional server-side logout (clears HttpOnly cookie or revokes token). The client always clears its local token regardless.",
+      "requestSample": {},
+      "responseSample": {
+        "ok": true
+      }
+    },
+    {
+      "id": "auth.profile.update",
+      "method": "PATCH",
+      "path": "/auth/profile",
+      "authRequired": true,
+      "description": "Updates profile fields (`fullName`, `email`, `phone`, optional `password`) and/or `settings` (including `settings.modules` when toggling modules).",
+      "requestSample": {
+        "fullName": "Nguyen Van An",
+        "email": "an@example.com",
+        "phone": "0901234567",
+        "password": "optional-new-password",
+        "settings": {
+          "modules": {
+            "catalog": true,
+            "sale": true,
+            "articles": false
+          }
+        }
+      },
+      "responseSample": {
+        "ok": true,
+        "user": {
+          "id": "usr_01abc123def4",
+          "username": "nguyenan",
+          "email": "an@example.com",
+          "phone": "0901234567",
+          "full_name": "Nguyen Van An",
+          "role_id": "member",
+          "plan_id": "plan_pro001",
+          "service_ids": ["srv_website", "srv_modules"],
+          "status": "active",
+          "avatar_url": "",
+          "allowed_modules": {
+            "catalog": true,
+            "sale": true
+          },
+          "settings": {
+            "modules": {
+              "catalog": true,
+              "sale": true,
+              "articles": false
+            }
+          },
+          "last_login_at": "2026-12-20T05:00:00.000Z",
+          "created_at": "2026-01-10T08:00:00.000Z",
+          "updated_at": "2026-12-20T05:10:00.000Z"
+        }
+      },
+      "errorSample": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": "Không thể cập nhật hồ sơ."
+        }
+      }
+    },
+    {
+      "id": "services.list",
+      "method": "GET",
+      "path": "/services",
+      "authRequired": true,
+      "description": "Returns services available to the current user along with activation status and required_modules.",
+      "responseSample": {
+        "ok": true,
+        "services": [
+          {
+            "id": "srv_website",
+            "slug": "website",
+            "name": "Website",
+            "summary": "Khởi tạo và vận hành website cho workspace",
+            "description": "",
+            "category": "core",
+            "icon": "globe",
+            "is_default": true,
+            "sort_order": 1,
+            "status": "active",
+            "required_modules": [],
+            "activated": true,
+            "activation": {
+              "status": "active",
+              "plan_id": "plan_pro001",
+              "config": {},
+              "activated_at": "2026-01-10T08:00:00.000Z",
+              "expires_at": null
+            }
+          },
+          {
+            "id": "srv_modules",
+            "slug": "modules",
+            "name": "Modules",
+            "summary": "Hệ thống module nghiệp vụ mở rộng cho workspace",
+            "description": "",
+            "category": "core",
+            "icon": "blocks",
+            "is_default": true,
+            "sort_order": 2,
+            "status": "active",
+            "required_modules": ["catalog", "sale"],
+            "activated": true,
+            "activation": {
+              "status": "active",
+              "plan_id": "plan_pro001",
+              "config": {},
+              "activated_at": "2026-01-10T08:00:00.000Z",
+              "expires_at": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "domains.list",
+      "method": "GET",
+      "path": "/domains",
+      "authRequired": true,
+      "description": "Lists custom domains owned by the signed-in user.",
+      "responseSample": {
+        "ok": true,
+        "domains": [
+          {
+            "id": "dom_01xyz",
+            "hostname": "shop.example.com",
+            "is_primary": true,
+            "status": "active",
+            "ssl_status": "active",
+            "verification_txt_name": "_cf-custom-hostname.shop.example.com",
+            "verification_txt_value": "verify-token-value",
+            "error_message": "",
+            "created_at": "2026-12-01T10:00:00.000Z"
+          }
+        ]
+      }
+    },
+    {
+      "id": "domains.create",
+      "method": "POST",
+      "path": "/domains",
+      "authRequired": true,
+      "description": "Adds a new custom domain for the signed-in user.",
+      "requestSample": {
+        "hostname": "shop.example.com",
+        "is_primary": true
+      },
+      "responseSample": {
+        "ok": true,
+        "domain": {
+          "id": "dom_01xyz",
+          "hostname": "shop.example.com",
+          "is_primary": true,
+          "status": "pending",
+          "ssl_status": "pending_validation",
+          "verification_txt_name": "_cf-custom-hostname.shop.example.com",
+          "verification_txt_value": "verify-token-value",
+          "error_message": "",
+          "created_at": "2026-12-20T05:15:00.000Z"
+        }
+      },
+      "errorSample": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": "Tên miền không hợp lệ hoặc đã tồn tại."
+        }
+      }
+    },
+    {
+      "id": "domains.check",
+      "method": "POST",
+      "path": "/domains/:id/check",
+      "authRequired": true,
+      "description": "Re-checks DNS & SSL verification status for a domain.",
+      "requestSample": {},
+      "responseSample": {
+        "ok": true,
+        "domain": {
+          "id": "dom_01xyz",
+          "hostname": "shop.example.com",
+          "is_primary": true,
+          "status": "active",
+          "ssl_status": "active",
+          "verification_txt_name": "",
+          "verification_txt_value": "",
+          "error_message": "",
+          "created_at": "2026-12-20T05:15:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "domains.delete",
+      "method": "DELETE",
+      "path": "/domains/:id",
+      "authRequired": true,
+      "description": "Deletes a custom domain owned by the signed-in user.",
+      "responseSample": {
+        "ok": true,
+        "deletedId": "dom_01xyz"
+      }
+    },
+    {
+      "id": "workspace.export",
+      "method": "GET",
+      "path": "/export",
+      "authRequired": true,
+      "optional": true,
+      "description": "Optional endpoint returning a ZIP archive (`application/zip`) of the user's workspace bundle.",
+      "responseHeadersSample": {
+        "Content-Type": "application/zip",
+        "Content-Disposition": "attachment; filename=\"workspace-export.zip\""
+      }
+    }
+  ]
+}

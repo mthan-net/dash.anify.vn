@@ -1,15 +1,14 @@
 {
   "name": "@anify/dash",
-  "version": "0.2.0",
-  "description": "Vendor-neutral React 19 User Dashboard UI — standalone Vite SPA, embeddable React component, and Astro integration",
+  "version": "0.3.0",
+  "description": "Vendor-neutral Pure React 19 User Dashboard Client — pass a single apiUrl implementing api-contract.json",
   "type": "module",
   "exports": {
     ".": "./src/react/index.ts",
     "./react": "./src/react/index.ts",
     "./styles.css": "./src/react/styles/dash.css",
-    "./astro": "./src/astro/integration.ts",
-    "./types": "./src/lib/types.ts",
-    "./config": "./src/lib/config.ts"
+    "./config": "./src/lib/config.ts",
+    "./api-contract.json": "./api-contract.json"
   },
   "engines": {
     "node": ">=22.0.0"
@@ -25,14 +24,8 @@
     "react-dom": "^19.1.0"
   },
   "peerDependencies": {
-    "astro": ">=5.0.0",
     "react": ">=18.0.0",
     "react-dom": ">=18.0.0"
-  },
-  "peerDependenciesMeta": {
-    "astro": {
-      "optional": true
-    }
   },
   "devDependencies": {
     "@types/node": "^22.12.0",

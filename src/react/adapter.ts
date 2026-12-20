@@ -1,4 +1,3 @@
-import { dashApiPath } from '../lib/config';
 import type {
   ApiUserRow,
   DashAdapter,
@@ -23,50 +22,7 @@ export const DEFAULT_USER_SETTINGS: DashUserSettings = {
   loginRedirectPath: '/',
 };
 
-export const DEFAULT_FALLBACK_SERVICES: UserServiceItem[] = [
-  {
-    id: 'srv_website',
-    slug: 'website',
-    name: 'Website',
-    summary: 'Khởi tạo và vận hành website cho workspace',
-    description: '',
-    category: 'core',
-    icon: 'globe',
-    is_default: true,
-    sort_order: 1,
-    status: 'active',
-    activated: true,
-    activation: {
-      status: 'active',
-      plan_id: null,
-      config: {},
-      activated_at: null,
-      expires_at: null,
-    },
-  },
-  {
-    id: 'srv_modules',
-    slug: 'modules',
-    name: 'Modules',
-    summary: 'Hệ thống module nghiệp vụ mở rộng cho workspace',
-    description: '',
-    category: 'core',
-    icon: 'blocks',
-    is_default: true,
-    sort_order: 2,
-    status: 'active',
-    activated: true,
-    activation: {
-      status: 'active',
-      plan_id: null,
-      config: {},
-      activated_at: null,
-      expires_at: null,
-    },
-  },
-];
-
-const STANDALONE_FEATURE_CATALOG: ReadonlyArray<Omit<DashFeatureModule, 'enabled'>> = [
+const DEFAULT_FEATURE_CATALOG: ReadonlyArray<Omit<DashFeatureModule, 'enabled'>> = [
   {
     key: 'catalog',
     name: 'Sản phẩm',
@@ -137,7 +93,7 @@ function buildModulesFromUser(user: PublicUserRecord | null): DashFeatureModule[
       : {};
   const allowed = user?.allowedModules || {};
   const hasExplicitAllow = Object.keys(allowed).length > 0;
-  return STANDALONE_FEATURE_CATALOG.filter((m) =>
+  return DEFAULT_FEATURE_CATALOG.filter((m) =>
     hasExplicitAllow ? allowed[m.key] !== false : true,
   ).map((m) => ({
     ...m,
@@ -145,31 +101,37 @@ function buildModulesFromUser(user: PublicUserRecord | null): DashFeatureModule[
   }));
 }
 
-export interface RestApiAdapterOptions {
-  /** Base URL of any compatible REST API (e.g. 'https://api.example.com' or '/api') */
+export interface DashApiAdapterOptions {
+  /**
+   * Canonical Base API URL implementing `api-contract.json`
+   * (e.g. 'https://api.example.com/v1' or '/api/dash').
+   */
   apiUrl: string;
-  /** Optional API version prefix (default '/v1', pass '' if your API has no version prefix) */
-  apiPrefix?: string;
+  /** Optional brand info displayed in header/sidebar/auth */
   brand?: Partial<DashBrandInfo>;
+  /** Fetch credentials mode (default 'same-origin'; use 'include' for cross-origin cookie auth) */
+  credentials?: RequestCredentials;
+  /** localStorage key for Bearer token (default 'dash_api_token') */
   tokenStorageKey?: string;
+  /** Optional custom token getter (e.g. desktop keychain/IPC) */
   getToken?: () => string | null;
+  /** Optional custom token setter */
   setToken?: (token: string | null) => void;
 }
 
-/** @deprecated Use RestApiAdapterOptions */
-export type DirectApiAdapterOptions = RestApiAdapterOptions;
+/** @deprecated Use DashApiAdapterOptions */
+export type RestApiAdapterOptions = DashApiAdapterOptions;
+/** @deprecated Use DashApiAdapterOptions */
+export type DirectApiAdapterOptions = DashApiAdapterOptions;
 
 /**
- * Neutral REST API adapter for standalone web apps and desktop apps.
- * Talks directly to `${apiUrl}${apiPrefix}/*` with a Bearer token.
+ * Single canonical REST API adapter for `@anify/dash`.
+ * Every backend implementing `api-contract.json` works out of the box just by passing `apiUrl`.
  */
-export function createRestApiAdapter(options: RestApiAdapterOptions): DashAdapter {
+export function createDashApiAdapter(options: DashApiAdapterOptions): DashAdapter {
   const apiUrl = options.apiUrl.trim().replace(/\/+$/, '');
-  const apiPrefix =
-    options.apiPrefix === undefined
-      ? '/v1'
-      : options.apiPrefix.trim().replace(/\/+$/, '');
   const storageKey = options.tokenStorageKey || 'dash_api_token';
+  const credentials = options.credentials ?? 'same-origin';
 
   const getToken = (): string | null => {
     if (options.getToken) return options.getToken();
@@ -211,7 +173,7 @@ export function createRestApiAdapter(options: RestApiAdapterOptions): DashAdapte
       return {
         ok: false,
         status: 503,
-        data: { error: 'API URL chưa được cấu hình.' } as T & { error: string },
+        data: { error: 'apiUrl chưa được cấu hình.' } as T & { error: string },
       };
     }
     const headers = new Headers(init.headers);
@@ -223,7 +185,11 @@ export function createRestApiAdapter(options: RestApiAdapterOptions): DashAdapte
     if (token) headers.set('Authorization', `Bearer ${token}`);
 
     const clean = path.startsWith('/') ? path : `/${path}`;
-    const res = await fetch(`${apiUrl}${apiPrefix}${clean}`, { ...init, headers });
+    const res = await fetch(`${apiUrl}${clean}`, {
+      ...init,
+      credentials,
+      headers,
+    });
     const text = await res.text();
     let parsed: Record<string, unknown> = {};
     if (text) {
@@ -244,20 +210,22 @@ export function createRestApiAdapter(options: RestApiAdapterOptions): DashAdapte
 
   return {
     async getBootstrap(): Promise<DashBootstrapData> {
-      const token = getToken();
       let user: PublicUserRecord | null = null;
-      let services: UserServiceItem[] = DEFAULT_FALLBACK_SERVICES;
+      let services: UserServiceItem[] = [];
 
-      if (apiUrl && token) {
-        const meRes = await req<{ user?: ApiUserRow }>('/auth/me');
-        if (meRes.ok && meRes.data.user && meRes.data.user.status === 'active') {
-          user = mapApiUserRow(meRes.data.user);
-          const srvRes = await req<{ services?: UserServiceItem[] }>('/services');
-          if (srvRes.ok && Array.isArray(srvRes.data.services) && srvRes.data.services.length > 0) {
-            services = srvRes.data.services;
+      if (apiUrl) {
+        const hasToken = Boolean(getToken());
+        if (hasToken || credentials === 'include' || apiUrl.startsWith('/')) {
+          const meRes = await req<{ user?: ApiUserRow }>('/auth/me');
+          if (meRes.ok && meRes.data.user && meRes.data.user.status === 'active') {
+            user = mapApiUserRow(meRes.data.user);
+            const srvRes = await req<{ services?: UserServiceItem[] }>('/services');
+            if (srvRes.ok && Array.isArray(srvRes.data.services)) {
+              services = srvRes.data.services;
+            }
+          } else if (meRes.status === 401 && hasToken) {
+            setToken(null);
           }
-        } else if (meRes.status === 401) {
-          setToken(null);
         }
       }
 
@@ -268,7 +236,7 @@ export function createRestApiAdapter(options: RestApiAdapterOptions): DashAdapte
         userSettings: DEFAULT_USER_SETTINGS,
         services,
         modules: buildModulesFromUser(user),
-        apiReady: Boolean(apiUrl && getToken()),
+        apiReady: Boolean(apiUrl && user),
       };
     },
 
@@ -281,10 +249,10 @@ export function createRestApiAdapter(options: RestApiAdapterOptions): DashAdapte
         },
         false,
       );
-      if (!res.ok || !res.data.user || !res.data.apiToken) {
+      if (!res.ok || !res.data.user) {
         return { ok: false, error: res.data.error || 'Thông tin đăng nhập không chính xác.' };
       }
-      setToken(res.data.apiToken);
+      if (res.data.apiToken) setToken(res.data.apiToken);
       const user = mapApiUserRow(res.data.user);
       cachedUser = user;
       return { ok: true, user };
@@ -303,15 +271,18 @@ export function createRestApiAdapter(options: RestApiAdapterOptions): DashAdapte
         return { ok: false, error: res.data.error || 'Không thể tạo tài khoản.' };
       }
       const user = mapApiUserRow(res.data.user);
-      if (user.status !== 'active' || !res.data.apiToken) {
+      if (user.status !== 'active') {
         return { ok: true, user, pendingApproval: true };
       }
-      setToken(res.data.apiToken);
+      if (res.data.apiToken) setToken(res.data.apiToken);
       cachedUser = user;
       return { ok: true, user };
     },
 
     async logout() {
+      if (apiUrl) {
+        await req('/auth/logout', { method: 'POST' }).catch(() => {});
+      }
       setToken(null);
       cachedUser = null;
     },
@@ -373,143 +344,12 @@ export function createRestApiAdapter(options: RestApiAdapterOptions): DashAdapte
     },
 
     getExportUrl() {
-      return null;
+      return apiUrl ? `${apiUrl}/export` : null;
     },
   };
 }
 
-export interface SameOriginApiAdapterOptions {
-  /** Mount prefix for default `${basePath}/_api/*` endpoints (default '/dash') */
-  basePath?: string;
-  /** Override the API base path directly (e.g. '/api/dash' instead of '${basePath}/_api') */
-  apiBasePath?: string;
-}
-
-/**
- * Same-origin adapter for any host web app with its own internal API endpoints.
- * Uses same-origin cookies/session — works with Astro, Next.js, Express, etc.
- */
-export function createSameOriginApiAdapter(
-  optionsOrBasePath: string | SameOriginApiAdapterOptions = '/dash',
-): DashAdapter {
-  const opts: SameOriginApiAdapterOptions =
-    typeof optionsOrBasePath === 'string' ? { basePath: optionsOrBasePath } : optionsOrBasePath;
-  const basePath = opts.basePath ?? '/dash';
-  const customApiBase = opts.apiBasePath?.trim().replace(/\/+$/, '');
-  const api = (endpoint: string) => {
-    const clean = endpoint.replace(/^\/+/, '');
-    return customApiBase ? `${customApiBase}/${clean}` : dashApiPath(basePath, clean);
-  };
-
-  return {
-    async getBootstrap() {
-      const res = await fetch(api('bootstrap'), { credentials: 'same-origin' });
-      const data = (await res.json()) as DashBootstrapData;
-      return data;
-    },
-
-    async login({ identifier, password }) {
-      const res = await fetch(api('auth'), {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'login', identifier, password }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) return { ok: false, error: data.error || 'Đăng nhập thất bại.' };
-      return { ok: true, user: data.user };
-    },
-
-    async register(input) {
-      const res = await fetch(api('auth'), {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'register', ...input }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) return { ok: false, error: data.error || 'Đăng ký thất bại.' };
-      return { ok: true, user: data.user, pendingApproval: Boolean(data.pendingApproval) };
-    },
-
-    async logout() {
-      await fetch(api('auth'), {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'logout' }),
-      });
-    },
-
-    async updateProfile(input) {
-      const res = await fetch(api('profile'), {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(input),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) return { ok: false, error: data.error || 'Cập nhật thất bại.' };
-      return { ok: true, user: data.user };
-    },
-
-    async loadDomains() {
-      const res = await fetch(api('domains'), { credentials: 'same-origin' });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) return { ok: false, domains: [], error: data.error };
-      return { ok: true, domains: data.domains || [] };
-    },
-
-    async addDomain({ hostname, is_primary }) {
-      const res = await fetch(api('domains'), {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'add', hostname, is_primary }),
-      });
-      const data = await res.json().catch(() => ({}));
-      return { ok: res.ok, error: data.error };
-    },
-
-    async checkDomain(id) {
-      const res = await fetch(api('domains'), {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'check', id }),
-      });
-      const data = await res.json().catch(() => ({}));
-      return { ok: res.ok, error: data.error };
-    },
-
-    async deleteDomain(id) {
-      const res = await fetch(api('domains'), {
-        method: 'DELETE',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id }),
-      });
-      const data = await res.json().catch(() => ({}));
-      return { ok: res.ok, error: data.error };
-    },
-
-    async saveModules(modules) {
-      const res = await fetch(api('modules'), {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ modules }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) return { ok: false, error: data.error || 'Lưu thất bại.' };
-      return { ok: true, modules: data.modules };
-    },
-
-    getExportUrl() {
-      return api('export');
-    },
-  };
-}
-
-/** @deprecated Use createRestApiAdapter */
-export const createAnifyApiAdapter = createRestApiAdapter;
+/** @deprecated Use createDashApiAdapter */
+export const createRestApiAdapter = createDashApiAdapter;
+/** @deprecated Use createDashApiAdapter */
+export const createAnifyApiAdapter = createDashApiAdapter;
