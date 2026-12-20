@@ -6,52 +6,60 @@
 .adash-root,
 .adash-root[data-theme='light'] {
   color-scheme: light;
-  --bg-canvas: #f4f7f6;
+  --bg-canvas: #f7f6fb;
   --bg-page: #ffffff;
   --bg-surface: #ffffff;
   --bg-elevated: #ffffff;
-  --bg-subtle: #edf2f0;
-  --bg-hover: #f3f7f5;
+  --bg-subtle: #f1eff7;
+  --bg-hover: #f5f3fa;
   --bg-input: #ffffff;
-  --border: #e2e8f0;
-  --border-strong: #cbd5e1;
-  --ink: #0f172a;
-  --ink-2: #475569;
-  --ink-3: #64748b;
-  --accent: #059669;
-  --accent-hover: #047857;
-  --accent-soft: rgba(5, 150, 105, 0.12);
-  --accent-ink: #047857;
-  --accent-ring: rgba(5, 150, 105, 0.18);
+  --border: #e6e2f0;
+  --border-strong: #d3cde2;
+  --ink: #181626;
+  --ink-2: #4b4763;
+  --ink-3: #706b8a;
+  --accent: #9f85f5;
+  --accent-hover: #8b6ce8;
+  --accent-soft: #f0ecfe;
+  --accent-ink: #5b21b6;
+  --accent-ring: rgba(159, 133, 245, 0.24);
+  --btn-bg: #ede9fe;
+  --btn-hover: #e1d9fd;
+  --btn-ink: #5b21b6;
+  --btn-border: #d5cbfb;
   --ok: #059669;
   --ok-soft: #ecfdf5;
   --ok-border: #a7f3d0;
   --danger: #dc2626;
   --danger-soft: #fef2f2;
   --danger-border: #fecaca;
-  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.06);
-  --shadow-sm: 0 8px 24px rgba(15, 23, 42, 0.1);
+  --shadow-xs: 0 1px 2px rgba(24, 22, 38, 0.06);
+  --shadow-sm: 0 8px 24px rgba(24, 22, 38, 0.1);
 }
 
 .adash-root[data-theme='dark'] {
   color-scheme: dark;
-  --bg-canvas: #0b0f17;
-  --bg-page: #0b0f17;
-  --bg-surface: #111827;
-  --bg-elevated: #172033;
-  --bg-subtle: #1e293b;
-  --bg-hover: #182234;
-  --bg-input: #0f172a;
-  --border: #1e293b;
-  --border-strong: #334155;
-  --ink: #f8fafc;
-  --ink-2: #cbd5e1;
-  --ink-3: #94a3b8;
-  --accent: #10b981;
-  --accent-hover: #34d399;
-  --accent-soft: rgba(16, 185, 129, 0.16);
-  --accent-ink: #6ee7b7;
-  --accent-ring: rgba(16, 185, 129, 0.25);
+  --bg-canvas: #111018;
+  --bg-page: #111018;
+  --bg-surface: #181622;
+  --bg-elevated: #201d2e;
+  --bg-subtle: #252236;
+  --bg-hover: #1e1b2b;
+  --bg-input: #14121d;
+  --border: #2a263d;
+  --border-strong: #3d3757;
+  --ink: #f5f3ff;
+  --ink-2: #cbc6e0;
+  --ink-3: #928cad;
+  --accent: #b8a3fa;
+  --accent-hover: #cbbaf9;
+  --accent-soft: rgba(184, 163, 250, 0.16);
+  --accent-ink: #ddd6fe;
+  --accent-ring: rgba(184, 163, 250, 0.28);
+  --btn-bg: rgba(184, 163, 250, 0.2);
+  --btn-hover: rgba(184, 163, 250, 0.3);
+  --btn-ink: #ede9fe;
+  --btn-border: rgba(184, 163, 250, 0.36);
   --ok: #34d399;
   --ok-soft: rgba(16, 185, 129, 0.12);
   --ok-border: rgba(16, 185, 129, 0.3);
@@ -60,6 +68,14 @@
   --danger-border: rgba(239, 68, 68, 0.3);
   --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.25);
   --shadow-sm: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+
+/* Reset soft-button tokens for non-default solid-accent schemes */
+.adash-root[data-scheme]:not([data-scheme='default']) {
+  --btn-bg: var(--accent);
+  --btn-hover: var(--accent-hover);
+  --btn-ink: #ffffff;
+  --btn-border: transparent;
 }
 
 /* Color Schemes */
@@ -629,8 +645,8 @@
 .adash-field input:disabled { background: var(--bg-subtle); color: var(--ink-3); }
 .adash-field input:focus:not(:disabled) { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring); }
 .adash-form-actions { display: flex; justify-content: flex-end; }
-.adash-btn-primary { height: 36px; padding: 0 14px; border-radius: 7px; border: 0; background: var(--accent); color: #ffffff; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
-.adash-btn-primary:hover { background: var(--accent-hover); }
+.adash-btn-primary { height: 36px; padding: 0 14px; border-radius: 7px; border: 1px solid var(--btn-border, transparent); background: var(--btn-bg, var(--accent)); color: var(--btn-ink, #ffffff); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: background-color 120ms ease, border-color 120ms ease; }
+.adash-btn-primary:hover { background: var(--btn-hover, var(--accent-hover)); }
 
 .adash-panel { background: var(--bg-surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
 .adash-content.compact .adash-panel { border: 0; border-radius: 0; flex: 1; display: flex; flex-direction: column; }
@@ -724,8 +740,8 @@
 .adash-input-wrap { position: relative; display: flex; align-items: center; }
 .adash-input-wrap input { padding-right: 52px; }
 .adash-pw-toggle { position: absolute; right: 6px; border: 0; background: transparent; color: var(--ink-3); font: inherit; font-size: 11.5px; font-weight: 600; padding: 4px 6px; border-radius: 5px; cursor: pointer; }
-.adash-submit { height: 42px; margin-top: 4px; border-radius: 9px; border: 0; background: var(--accent); color: #ffffff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
-.adash-submit:hover { background: var(--accent-hover); }
+.adash-submit { height: 42px; margin-top: 4px; border-radius: 9px; border: 1px solid var(--btn-border, transparent); background: var(--btn-bg, var(--accent)); color: var(--btn-ink, #ffffff); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; transition: background-color 120ms ease, border-color 120ms ease; }
+.adash-submit:hover { background: var(--btn-hover, var(--accent-hover)); }
 .adash-submit:disabled { opacity: 0.65; cursor: not-allowed; }
 .adash-auth-alt { margin-top: 18px; text-align: center; font-size: 13px; color: var(--ink-3); }
 .adash-link-btn { border: 0; background: transparent; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; padding: 0; }

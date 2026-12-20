@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 export type ThemePref = 'light' | 'dark' | 'system';
 
 export const DASH_SKINS = [
-  { id: 'default', label: 'Default', swatchBg: '#f4f7f6', swatchAccent: '#059669' },
+  { id: 'default', label: 'Default', swatchBg: '#f3f0fc', swatchAccent: '#b49df7' },
   { id: 'corporate', label: 'Corporate', swatchBg: '#f8f7fa', swatchAccent: '#1f69d8' },
   { id: 'material', label: 'Material', swatchBg: '#f5f6f7', swatchAccent: '#1a73e8' },
   { id: 'saas', label: 'SaaS', swatchBg: '#f3f4f7', swatchAccent: '#3f51b5' },
