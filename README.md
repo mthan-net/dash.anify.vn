@@ -1,42 +1,50 @@
 # @anify/dash (`dash.anify.vn`)
 
-Anify User Dashboard — built with Astro (`output: 'server'`, Node & Cloudflare Workers).
+Pure **React 19 + TypeScript + CSS** User Dashboard built to run in **3 targets from 1 codebase**:
 
-Designed to run in **two modes from a single codebase**:
-1. **Standalone app** at `/` (e.g. `https://dash.anify.vn`), talking directly to `ANIFY_API_URL`.
-2. **Embedded Astro Integration** mounted under any `basePath` (e.g. `/dash` inside `anify.vn`).
+1. **Standalone Web SPA (`dash.anify.vn`)** — built with Vite to static `dist/` (deployable to Cloudflare Pages / Workers Static Assets).
+2. **Embedded in Astro (`anify.vn/dash`)** — mounted via `@anify/dash/astro` (`anifyDash({ basePath: '/dash' })`) using `@astrojs/react`.
+3. **Desktop App (`anibots` — React 19 + Vite)** — imported directly as `<DashApp />` from `@anify/dash/react` with `routing="memory"` and `embedded={true}` (zero `.astro`, zero `node:*` imports).
 
-## Standalone Development & Build
+## Standalone Dev & Build
 
 ```bash
 npm install
 cp .env.example .env
 npm run dev
-
-# Build for Node
-npm run build:node
-
-# Build for Cloudflare Workers
-npm run build:cloudflare
+npm run typecheck
+npm run build
 ```
 
-## Embedding in Another Astro App (e.g. `anify.vn`)
+## Desktop App Usage (`anibots`)
 
-Install `@anify/dash` (local `file:../dash.anify.vn` or Git URL `github:mthan-net/dash.anify.vn#main`):
+```tsx
+import { DashApp, createAnifyApiAdapter } from '@anify/dash/react';
+import '@anify/dash/styles.css';
+
+const adapter = createAnifyApiAdapter({
+  apiUrl: 'https://api.anify.vn',
+  getToken: () => desktopToken,
+  setToken: (t) => saveDesktopToken(t),
+});
+
+<DashApp adapter={adapter} routing="memory" embedded />;
+```
+
+## Embedded Astro Usage (`anify.vn`)
 
 ```js
-// astro.config.mjs
-import { defineConfig } from 'astro/config';
-import { anifyDash } from '@anify/dash';
+import react from '@astrojs/react';
+import { anifyDash } from '@anify/dash/astro';
 
 export default defineConfig({
   output: 'server',
   integrations: [
-    anifyDash({
-      basePath: '/dash',
-      homeUrl: '/',
-      registerMiddleware: false, // chain manually via @anify/dash/middleware if host has custom middleware
-    }),
+    react(),
+    anifyDash({ basePath: '/dash', homeUrl: '/' }),
   ],
+  vite: {
+    ssr: { noExternal: ['@anify/dash'] },
+  },
 });
 ```

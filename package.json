@@ -1,35 +1,45 @@
 {
   "name": "@anify/dash",
-  "version": "0.1.0",
-  "description": "Anify User Dashboard — standalone Astro app and embeddable Astro integration",
+  "version": "0.2.0",
+  "description": "Anify User Dashboard — Pure React 19 UI core for standalone web (Vite), embedded Astro (/dash), and desktop apps (Anibots)",
   "type": "module",
   "exports": {
-    ".": "./src/integration.ts",
-    "./middleware": "./src/middleware.ts",
-    "./config": "./src/lib/config.ts",
+    ".": "./src/react/index.ts",
+    "./react": "./src/react/index.ts",
+    "./styles.css": "./src/react/styles/dash.css",
+    "./astro": "./src/astro/integration.ts",
     "./types": "./src/lib/types.ts",
-    "./auth": "./src/lib/auth.ts",
-    "./api": "./src/lib/api.ts",
-    "./services": "./src/lib/services.ts"
+    "./config": "./src/lib/config.ts"
   },
   "engines": {
     "node": ">=22.0.0"
   },
   "scripts": {
-    "dev": "astro dev",
-    "build": "astro build",
-    "build:node": "DEPLOY_TARGET=node astro build",
-    "build:cloudflare": "DEPLOY_TARGET=cloudflare astro build",
-    "deploy:cloudflare": "DEPLOY_TARGET=cloudflare cf deploy --force",
-    "preview": "astro preview",
-    "astro": "astro"
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@astrojs/cloudflare": "^15.0.0",
-    "@astrojs/node": "^11.2.0",
-    "astro": "^7.5.0"
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "peerDependencies": {
+    "astro": ">=5.0.0",
+    "react": ">=18.0.0",
+    "react-dom": ">=18.0.0"
+  },
+  "peerDependenciesMeta": {
+    "astro": {
+      "optional": true
+    }
   },
   "devDependencies": {
-    "cf": "^1.1.0"
+    "@types/node": "^22.12.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@vitejs/plugin-react": "^4.5.0",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5"
   }
 }

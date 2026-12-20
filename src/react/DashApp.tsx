@@ -1,0 +1,318 @@
+import { useCallback, useEffect, useState } from 'react';
+import { dashPath, normalizeBasePath, stripBasePath } from '../lib/config';
+import { DASH_SKINS, type ThemePref } from './ColorSchemePicker';
+import { DashAuthView } from './DashAuthView';
+import { DashLayout } from './DashLayout';
+import { createTranslator, persistLocale, readInitialLocale } from './i18n';
+import { DomainsPage } from './pages/DomainsPage';
+import { ModulesPage } from './pages/ModulesPage';
+import { OrdersPage } from './pages/OrdersPage';
+import { OverviewPage } from './pages/OverviewPage';
+import { ProfilePage } from './pages/ProfilePage';
+import type {
+  DashAdapter,
+  DashBootstrapData,
+  DashFeatureModule,
+  DashLocale,
+  DashPageIcon,
+  DashRoutingMode,
+  PublicUserRecord,
+} from './types';
+
+export interface DashAppProps {
+  adapter: DashAdapter;
+  /** Mount prefix for history routing: '' for standalone root, '/dash' for anify.vn */
+  basePath?: string;
+  /** 'history' for web (dash.anify.vn & anify.vn/dash), 'memory' for desktop apps (anibots) */
+  routing?: DashRoutingMode;
+  /** Initial subpath when using memory routing (default '/') */
+  initialPath?: string;
+  /** Home button link (omit in desktop mode to hide the Home button) */
+  homeUrl?: string;
+  /** Set true when mounted inside a desktop app container (uses height: 100% instead of 100vh) */
+  embedded?: boolean;
+  /** Optional SSR-preloaded bootstrap data to avoid initial loading flicker */
+  initialBootstrap?: DashBootstrapData | null;
+  /** Optional initial locale */
+  initialLocale?: DashLocale;
+  /** Optional callback when route changes */
+  onRouteChange?: (subpath: string) => void;
+}
+
+const VALID_SCHEMES = new Set<string>(DASH_SKINS.map((s) => s.id));
+
+function readInitialThemePref(): ThemePref {
+  try {
+    const saved = localStorage.getItem('user_theme');
+    if (saved === 'light' || saved === 'dark' || saved === 'system') return saved;
+  } catch {
+    // ignore
+  }
+  return 'system';
+}
+
+function readInitialScheme(): string {
+  try {
+    const saved = localStorage.getItem('user_scheme');
+    if (saved && VALID_SCHEMES.has(saved)) return saved;
+  } catch {
+    // ignore
+  }
+  return 'default';
+}
+
+function resolveSystemTheme(): 'light' | 'dark' {
+  if (typeof window === 'undefined') return 'light';
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+function getSectionMeta(
+  subPath: string,
+  t: (k: string) => string,
+): { title: string; icon: DashPageIcon; compact?: boolean } {
+  if (subPath === '/profile' || subPath.startsWith('/profile/')) {
+    return { title: t('profile.title'), icon: 'profile' };
+  }
+  if (subPath === '/domains' || subPath.startsWith('/domains/')) {
+    return { title: t('nav.domains'), icon: 'routes' };
+  }
+  if (subPath === '/modules' || subPath.startsWith('/modules/')) {
+    return { title: t('nav.modules'), icon: 'modules' };
+  }
+  if (subPath === '/orders' || subPath.startsWith('/orders/')) {
+    return { title: t('user.orders'), icon: 'orders', compact: true };
+  }
+  return { title: t('nav.overview'), icon: 'overview' };
+}
+
+export function DashApp({
+  adapter,
+  basePath: rawBasePath = '',
+  routing = 'history',
+  initialPath = '/',
+  homeUrl,
+  embedded = false,
+  initialBootstrap = null,
+  initialLocale,
+  onRouteChange,
+}: DashAppProps) {
+  const basePath = normalizeBasePath(rawBasePath);
+
+  const readCurrentSubPath = useCallback((): string => {
+    if (routing === 'memory' || typeof window === 'undefined') {
+      return initialPath || '/';
+    }
+    return stripBasePath(window.location.pathname, basePath);
+  }, [routing, initialPath, basePath]);
+
+  const [subPath, setSubPath] = useState<string>(readCurrentSubPath);
+  const [bootstrap, setBootstrap] = useState<DashBootstrapData | null>(initialBootstrap);
+  const [loading, setLoading] = useState<boolean>(!initialBootstrap);
+  const [locale, setLocale] = useState<DashLocale>(() => initialLocale ?? readInitialLocale('vi'));
+  const [themePref, setThemePref] = useState<ThemePref>(readInitialThemePref);
+  const [systemTheme, setSystemTheme] = useState<'light' | 'dark'>(resolveSystemTheme);
+  const [scheme, setScheme] = useState<string>(readInitialScheme);
+
+  const resolvedTheme: 'light' | 'dark' = themePref === 'system' ? systemTheme : themePref;
+  const t = createTranslator(locale);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const handler = (e: MediaQueryListEvent) => setSystemTheme(e.matches ? 'dark' : 'light');
+    mq.addEventListener('change', handler);
+    return () => mq.removeEventListener('change', handler);
+  }, []);
+
+  useEffect(() => {
+    if (routing !== 'history' || typeof window === 'undefined') return;
+    const onPop = () => setSubPath(stripBasePath(window.location.pathname, basePath));
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [routing, basePath]);
+
+  const refreshBootstrap = useCallback(async () => {
+    try {
+      const data = await adapter.getBootstrap();
+      setBootstrap(data);
+    } finally {
+      setLoading(false);
+    }
+  }, [adapter]);
+
+  useEffect(() => {
+    if (!initialBootstrap) {
+      void refreshBootstrap();
+    }
+  }, [initialBootstrap, refreshBootstrap]);
+
+  const navigate = useCallback(
+    (nextSubPath: string) => {
+      const clean = nextSubPath.startsWith('/') ? nextSubPath : `/${nextSubPath}`;
+      setSubPath(clean);
+      onRouteChange?.(clean);
+      if (routing === 'history' && typeof window !== 'undefined') {
+        const fullUrl = dashPath(basePath, clean);
+        if (window.location.pathname !== fullUrl) {
+          window.history.pushState(null, '', fullUrl);
+        }
+      }
+    },
+    [routing, basePath, onRouteChange],
+  );
+
+  const handleThemePrefChange = (pref: ThemePref) => {
+    setThemePref(pref);
+    try {
+      localStorage.setItem('user_theme', pref);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleSchemeChange = (nextScheme: string) => {
+    setScheme(nextScheme);
+    try {
+      localStorage.setItem('user_scheme', nextScheme);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleLocaleChange = (nextLocale: DashLocale) => {
+    setLocale(nextLocale);
+    persistLocale(nextLocale);
+  };
+
+  const handleLogin = async (input: { identifier: string; password: string }) => {
+    const res = await adapter.login(input);
+    if (res.ok) {
+      await refreshBootstrap();
+      if (subPath === '/login' || subPath === '/register') {
+        navigate('/');
+      }
+    }
+    return res;
+  };
+
+  const handleRegister = async (input: {
+    username: string;
+    fullName: string;
+    email: string;
+    phone: string;
+    password: string;
+  }) => {
+    const res = await adapter.register(input);
+    if (res.ok && !res.pendingApproval) {
+      await refreshBootstrap();
+      navigate('/');
+    }
+    return res;
+  };
+
+  const handleLogout = async () => {
+    await adapter.logout();
+    setBootstrap((prev) => (prev ? { ...prev, user: null } : null));
+    navigate('/login');
+  };
+
+  const handleUserUpdated = (nextUser: PublicUserRecord) => {
+    setBootstrap((prev) => (prev ? { ...prev, user: nextUser } : prev));
+  };
+
+  const handleModulesChange = (nextModules: DashFeatureModule[]) => {
+    setBootstrap((prev) => (prev ? { ...prev, modules: nextModules } : prev));
+  };
+
+  const rootAttrs = {
+    className: `adash-root${embedded ? ' is-embedded' : ''}`,
+    'data-theme': resolvedTheme,
+    'data-scheme': scheme,
+  };
+
+  if (loading || !bootstrap) {
+    return (
+      <div {...rootAttrs}>
+        <div className="adash-loading">{t('common.loading')}</div>
+      </div>
+    );
+  }
+
+  if (!bootstrap.user) {
+    return (
+      <div {...rootAttrs}>
+        <DashAuthView
+          initialMode={subPath === '/register' ? 'register' : 'login'}
+          brand={bootstrap.brand}
+          userSettings={bootstrap.userSettings}
+          locale={locale}
+          homeUrl={homeUrl}
+          resolvedTheme={resolvedTheme}
+          onToggleTheme={() => handleThemePrefChange(resolvedTheme === 'dark' ? 'light' : 'dark')}
+          onLocaleChange={handleLocaleChange}
+          onLogin={handleLogin}
+          onRegister={handleRegister}
+          onModeChange={(m) => navigate(m === 'register' ? '/register' : '/login')}
+        />
+      </div>
+    );
+  }
+
+  const effectivePath =
+    subPath === '/login' || subPath === '/register' ? '/' : subPath;
+  const meta = getSectionMeta(effectivePath, t);
+
+  let pageNode = <OverviewPage user={bootstrap.user} />;
+  if (effectivePath === '/profile' || effectivePath.startsWith('/profile/')) {
+    pageNode = (
+      <ProfilePage
+        user={bootstrap.user}
+        locale={locale}
+        adapter={adapter}
+        onUserUpdated={handleUserUpdated}
+      />
+    );
+  } else if (effectivePath === '/domains' || effectivePath.startsWith('/domains/')) {
+    pageNode = <DomainsPage apiReady={bootstrap.apiReady} adapter={adapter} />;
+  } else if (effectivePath === '/modules' || effectivePath.startsWith('/modules/')) {
+    pageNode = (
+      <ModulesPage
+        modules={bootstrap.modules}
+        services={bootstrap.services}
+        adapter={adapter}
+        onModulesChange={handleModulesChange}
+        onNavigate={navigate}
+      />
+    );
+  } else if (effectivePath === '/orders' || effectivePath.startsWith('/orders/')) {
+    pageNode = <OrdersPage locale={locale} />;
+  }
+
+  return (
+    <div {...rootAttrs}>
+      <DashLayout
+        subPath={effectivePath}
+        sectionTitle={meta.title}
+        sectionIcon={meta.icon}
+        compact={meta.compact}
+        user={bootstrap.user}
+        brand={bootstrap.brand}
+        services={bootstrap.services}
+        modules={bootstrap.modules}
+        locale={locale}
+        themePref={themePref}
+        resolvedTheme={resolvedTheme}
+        scheme={scheme}
+        homeUrl={homeUrl}
+        exportUrl={adapter.getExportUrl?.() ?? null}
+        onNavigate={navigate}
+        onLocaleChange={handleLocaleChange}
+        onThemePrefChange={handleThemePrefChange}
+        onSchemeChange={handleSchemeChange}
+        onLogout={handleLogout}
+      >
+        {pageNode}
+      </DashLayout>
+    </div>
+  );
+}
