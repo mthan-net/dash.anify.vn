@@ -10,6 +10,7 @@ import { DashHostMount } from './DashHostMount';
 
 const dashConfig = getDashConfig();
 const basePath = Astro.locals.dashBasePath ?? dashConfig.basePath;
+const apiBasePath = dashConfig.apiBasePath;
 const homeUrl = dashConfig.homeUrl;
 const host = Astro.locals.dashHost;
 const currentUser = Astro.locals.currentUser ?? null;
@@ -26,17 +27,23 @@ const [brandInfo, userSettings, services, modules] = await Promise.all([
   currentUser ? loadDashFeatureModules(host, currentUser) : Promise.resolve([]),
 ]);
 
+const navGroups =
+  currentUser && host?.getNavGroups
+    ? await host.getNavGroups({ services, modules })
+    : [];
+
 const initialBootstrap: DashBootstrapData = {
   user: currentUser,
   brand: {
-    storeName: brandInfo.storeName || dashConfig.brandName || 'Anify',
+    storeName: brandInfo.storeName || dashConfig.brandName || 'Dashboard',
     tagline: brandInfo.tagline || '',
     primaryDomain: getPrimaryDomain() || Astro.url.hostname,
-    logoUrl: '/logo.png',
+    logoUrl: dashConfig.logoUrl || undefined,
   },
   userSettings,
   services,
   modules,
+  navGroups,
   apiReady: isAnifyApiEnabled() && Boolean(Astro.locals.userApiToken),
 };
 ---
@@ -61,6 +68,7 @@ const initialBootstrap: DashBootstrapData = {
     <DashHostMount
       client:only="react"
       basePath={basePath}
+      apiBasePath={apiBasePath}
       homeUrl={homeUrl}
       initialBootstrap={initialBootstrap}
       initialLocale={locale}

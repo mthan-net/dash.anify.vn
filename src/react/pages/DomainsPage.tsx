@@ -33,7 +33,7 @@ export function DomainsPage({ apiReady, adapter }: DomainsPageProps) {
     e.preventDefault();
     const host = hostname.trim();
     if (!host) return;
-    setMsg({ text: 'Đang đăng ký tên miền với Cloudflare...', isErr: false });
+    setMsg({ text: 'Đang đăng ký tên miền...', isErr: false });
     const res = await adapter.addDomain({ hostname: host, is_primary: isPrimary });
     if (!res.ok) {
       setMsg({ text: res.error || 'Không thể thêm tên miền.', isErr: true });
@@ -57,7 +57,7 @@ export function DomainsPage({ apiReady, adapter }: DomainsPageProps) {
   };
 
   const handleDelete = async (id: string) => {
-    if (typeof window !== 'undefined' && !window.confirm('Xóa tên miền này khỏi hệ thống và Cloudflare?')) {
+    if (typeof window !== 'undefined' && !window.confirm('Xóa tên miền này khỏi hệ thống?')) {
       return;
     }
     setBusyId(id);
@@ -78,7 +78,7 @@ export function DomainsPage({ apiReady, adapter }: DomainsPageProps) {
 
       {!apiReady ? (
         <div className="adash-empty-box">
-          Chưa kết nối tới Anify API. Vui lòng đăng nhập lại hoặc cấu hình <code>ANIFY_API_URL</code>.
+          Chưa kết nối tới API quản lý tên miền. Vui lòng đăng nhập lại hoặc cấu hình API endpoint.
         </div>
       ) : (
         <>

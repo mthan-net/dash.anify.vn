@@ -9,6 +9,7 @@ import '../react/styles/dash.css';
 
 interface DashHostMountProps {
   basePath: string;
+  apiBasePath?: string;
   homeUrl: string;
   initialBootstrap: DashBootstrapData;
   initialLocale: DashLocale;
@@ -16,11 +17,15 @@ interface DashHostMountProps {
 
 export function DashHostMount({
   basePath,
+  apiBasePath,
   homeUrl,
   initialBootstrap,
   initialLocale,
 }: DashHostMountProps) {
-  const adapter = useMemo(() => createSameOriginApiAdapter(basePath), [basePath]);
+  const adapter = useMemo(
+    () => createSameOriginApiAdapter({ basePath, apiBasePath }),
+    [basePath, apiBasePath],
+  );
   return (
     <DashApp
       adapter={adapter}

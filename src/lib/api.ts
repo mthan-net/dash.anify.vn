@@ -1,13 +1,20 @@
 import { getEnvValue } from './env';
 import type { ApiUserRow, PublicUserRecord } from './types';
 
-export function getAnifyApiUrl(): string {
-  return getEnvValue('ANIFY_API_URL', '').trim().replace(/\/+$/, '');
+export function getDashApiUrl(): string {
+  const url = getEnvValue('DASH_API_URL', '') || getEnvValue('ANIFY_API_URL', '');
+  return url.trim().replace(/\/+$/, '');
 }
 
-export function isAnifyApiEnabled(): boolean {
-  return Boolean(getAnifyApiUrl());
+export function isDashApiEnabled(): boolean {
+  return Boolean(getDashApiUrl());
 }
+
+/** @deprecated Use getDashApiUrl */
+export const getAnifyApiUrl = getDashApiUrl;
+
+/** @deprecated Use isDashApiEnabled */
+export const isAnifyApiEnabled = isDashApiEnabled;
 
 export interface AnifyApiResult<T = Record<string, unknown>> {
   ok: boolean;
@@ -58,9 +65,9 @@ export async function anifyUserFetch<T = Record<string, unknown>>(
   userToken: string,
   init: RequestInit = {},
 ): Promise<AnifyApiResult<T>> {
-  const apiUrl = getAnifyApiUrl();
+  const apiUrl = getDashApiUrl();
   if (!apiUrl) {
-    throw new Error('Missing ANIFY_API_URL');
+    throw new Error('Missing DASH_API_URL');
   }
   const clean = path.startsWith('/') ? path : `/${path}`;
   return requestJson<T>(apiUrl, `/v1${clean}`, userToken, init);
@@ -70,9 +77,9 @@ export async function anifyPublicFetch<T = Record<string, unknown>>(
   path: string,
   init: RequestInit = {},
 ): Promise<AnifyApiResult<T>> {
-  const apiUrl = getAnifyApiUrl();
+  const apiUrl = getDashApiUrl();
   if (!apiUrl) {
-    throw new Error('Missing ANIFY_API_URL');
+    throw new Error('Missing DASH_API_URL');
   }
   const clean = path.startsWith('/') ? path : `/${path}`;
   return requestJson<T>(apiUrl, `/v1${clean}`, null, init);
@@ -83,9 +90,9 @@ export async function anifyRawFetch(
   token: string,
   init: RequestInit = {},
 ): Promise<Response> {
-  const apiUrl = getAnifyApiUrl();
+  const apiUrl = getDashApiUrl();
   if (!apiUrl) {
-    throw new Error('Missing ANIFY_API_URL');
+    throw new Error('Missing DASH_API_URL');
   }
   const clean = fullPath.startsWith('/') ? fullPath : `/${fullPath}`;
   const headers = new Headers(init.headers);

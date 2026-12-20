@@ -4,25 +4,11 @@ import { createTranslator, SUPPORTED_LOCALES } from './i18n';
 import { DashIcon } from './icons';
 import type {
   DashBrandInfo,
-  DashFeatureModule,
   DashLocale,
+  DashNavGroup,
   DashPageIcon,
   PublicUserRecord,
-  UserServiceItem,
 } from './types';
-
-interface NavSubItem {
-  subpath: string;
-  label: string;
-  icon: DashPageIcon;
-}
-
-interface NavItem {
-  subpath: string;
-  label: string;
-  icon: DashPageIcon;
-  children?: NavSubItem[];
-}
 
 interface DashLayoutProps {
   subPath: string;
@@ -31,8 +17,7 @@ interface DashLayoutProps {
   compact?: boolean;
   user: PublicUserRecord;
   brand: DashBrandInfo;
-  services: UserServiceItem[];
-  modules: DashFeatureModule[];
+  navGroups?: DashNavGroup[];
   locale: DashLocale;
   themePref: ThemePref;
   resolvedTheme: 'light' | 'dark';
@@ -47,22 +32,6 @@ interface DashLayoutProps {
   children: ReactNode;
 }
 
-function resolveServiceNavIcon(slug: string, icon: string): DashPageIcon {
-  const key = slug.trim().toLowerCase();
-  if (key === 'website') return 'overview';
-  if (key === 'modules') return 'modules';
-  if (icon === 'globe') return 'multisite';
-  if (icon === 'blocks' || icon === 'layers') return 'modules';
-  return 'services';
-}
-
-function resolveServiceSubpath(slug: string): string {
-  const key = slug.trim().toLowerCase();
-  if (key === 'website') return '/website';
-  if (key === 'modules') return '/modules';
-  return `/services/${encodeURIComponent(key)}`;
-}
-
 export function DashLayout({
   subPath,
   sectionTitle,
@@ -70,8 +39,7 @@ export function DashLayout({
   compact = false,
   user,
   brand,
-  services,
-  modules,
+  navGroups = [],
   locale,
   themePref,
   resolvedTheme,
@@ -111,48 +79,11 @@ export function DashLayout({
   const displayName = user.fullName || user.username || 'Workspace';
   const userInitial = displayName.slice(0, 1).toUpperCase();
   const userSubtitle = user.email || (user.username ? `@${user.username}` : '');
-  const logoUrl = brand.logoUrl || '/logo.png';
+  const brandName = brand.storeName?.trim() || 'Dashboard';
+  const brandInitial = brandName.slice(0, 1).toUpperCase();
+  const logoUrl = brand.logoUrl?.trim() || '';
 
-  const moduleChildren: NavSubItem[] = modules
-    .filter((m) => m.enabled)
-    .map((m) => ({
-      subpath: m.subpath,
-      label: m.name,
-      icon: m.icon,
-    }));
-
-  const serviceItems: NavItem[] = services
-    .filter((s) => s.activated)
-    .map((s) => {
-      const slug = s.slug.trim().toLowerCase();
-      return {
-        subpath: resolveServiceSubpath(slug),
-        label:
-          slug === 'website'
-            ? s.name || t('nav.website')
-            : slug === 'modules'
-              ? s.name || t('nav.modules')
-              : s.name,
-        icon: resolveServiceNavIcon(slug, s.icon),
-        ...(slug === 'modules' && moduleChildren.length > 0 ? { children: moduleChildren } : {}),
-      };
-    });
-
-  const navGroups: Array<{ label: string; items: NavItem[] }> = (
-    [
-      {
-        label: t('nav.menu'),
-        items: [
-          { subpath: '/domains', label: 'Domains', icon: 'routes' as DashPageIcon },
-          { subpath: '/orders', label: t('user.orders'), icon: 'orders' as DashPageIcon },
-        ],
-      },
-      {
-        label: 'Services',
-        items: serviceItems,
-      },
-    ] as Array<{ label: string; items: NavItem[] }>
-  ).filter((g) => g.items.length > 0);
+  const visibleGroups = navGroups.filter((g) => g.items.length > 0);
 
   const navigate = (path: string) => {
     setDrawerOpen(false);
@@ -168,17 +99,21 @@ export function DashLayout({
 
       <aside className={`adash-sidebar${drawerOpen ? ' open' : ''}`} aria-label="Điều hướng tài khoản">
         <button type="button" className="adash-brand" onClick={() => navigate('/')}>
-          <img src={logoUrl} alt={brand.storeName || 'Anify'} className="adash-brand-img" width={28} height={28} />
+          {logoUrl ? (
+            <img src={logoUrl} alt={brandName} className="adash-brand-img" width={28} height={28} />
+          ) : (
+            <span className="adash-brand-mark adash-brand-mark-sm" aria-hidden="true">{brandInitial}</span>
+          )}
           <span className="adash-brand-meta">
-            <span className="adash-brand-title">{t('common.account')}</span>
+            <span className="adash-brand-title">{brandName}</span>
             <span className="adash-brand-sub">{t('nav.memberPortal')}</span>
           </span>
         </button>
 
         <div className="adash-sidebar-body">
-          {navGroups.map((group) => (
+          {visibleGroups.map((group) => (
             <div className="adash-nav-group" key={group.label}>
-              <div className="adash-nav-section">{group.label}</div>
+              {group.label && <div className="adash-nav-section">{group.label}</div>}
               <ul className="adash-nav-list">
                 {group.items.map((item) => {
                   const isActive =

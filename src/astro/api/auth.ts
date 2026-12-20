@@ -102,7 +102,7 @@ export const POST: APIRoute = async ({ request, cookies, locals, url }) => {
       return json({ ok: true, user: localRes.user });
     }
 
-    return json({ error: 'ANIFY_API_URL chưa được cấu hình.' }, 503);
+    return json({ error: 'API chưa được cấu hình.' }, 503);
   }
 
   // login

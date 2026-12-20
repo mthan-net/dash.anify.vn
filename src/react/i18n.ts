@@ -1,6 +1,7 @@
 import type { DashLocale } from './types';
 
-export const LOCALE_COOKIE = 'anify_locale';
+export const LOCALE_COOKIE = 'dash_locale';
+const LEGACY_LOCALE_COOKIE = 'anify_locale';
 
 export const SUPPORTED_LOCALES: ReadonlyArray<{ code: DashLocale; short: string; label: string }> =
   [
@@ -173,10 +174,12 @@ export function createTranslator(locale: DashLocale) {
 
 export function readInitialLocale(fallback: DashLocale = 'vi'): DashLocale {
   if (typeof document === 'undefined') return fallback;
-  const match = document.cookie.match(/(?:^|;\s*)anify_locale=(vi|en)(?:;|$)/);
+  const match =
+    document.cookie.match(/(?:^|;\s*)dash_locale=(vi|en)(?:;|$)/) ??
+    document.cookie.match(/(?:^|;\s*)anify_locale=(vi|en)(?:;|$)/);
   if (match?.[1] === 'en' || match?.[1] === 'vi') return match[1];
   try {
-    const saved = localStorage.getItem('anify_locale');
+    const saved = localStorage.getItem('dash_locale') ?? localStorage.getItem('anify_locale');
     if (saved === 'en' || saved === 'vi') return saved;
   } catch {
     // ignore
@@ -187,9 +190,10 @@ export function readInitialLocale(fallback: DashLocale = 'vi'): DashLocale {
 export function persistLocale(locale: DashLocale): void {
   if (typeof document !== 'undefined') {
     document.cookie = `${LOCALE_COOKIE}=${encodeURIComponent(locale)}; path=/; max-age=31536000; samesite=lax`;
+    document.cookie = `${LEGACY_LOCALE_COOKIE}=${encodeURIComponent(locale)}; path=/; max-age=31536000; samesite=lax`;
   }
   try {
-    localStorage.setItem('anify_locale', locale);
+    localStorage.setItem('dash_locale', locale);
   } catch {
     // ignore
   }

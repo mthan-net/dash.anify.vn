@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import {
   dashPath,
   normalizeBasePath,
-  type AnifyDashOptions,
+  type DashIntegrationOptions,
   type ResolvedDashConfig,
 } from '../lib/config';
 
@@ -14,14 +14,16 @@ function resolveEntry(relPath: string): string {
   return fileURLToPath(new URL(relPath, import.meta.url));
 }
 
-export function anifyDash(options: AnifyDashOptions = {}): AstroIntegration {
+export function dashIntegration(options: DashIntegrationOptions = {}): AstroIntegration {
+  const base = normalizeBasePath(options.basePath);
   const resolvedConfig: ResolvedDashConfig = {
-    basePath: normalizeBasePath(options.basePath),
-    brandName: (options.brandName || 'Anify').trim() || 'Anify',
+    basePath: base,
+    apiBasePath: (options.apiBasePath || '').trim().replace(/\/+$/, ''),
+    brandName: (options.brandName || 'Dashboard').trim() || 'Dashboard',
+    logoUrl: (options.logoUrl || '').trim(),
     homeUrl: (options.homeUrl || '/').trim() || '/',
   };
-
-  const base = resolvedConfig.basePath;
+  const injectDefaultApiRoutes = options.injectDefaultApiRoutes ?? true;
 
   return {
     name: '@anify/dash',
@@ -31,7 +33,7 @@ export function anifyDash(options: AnifyDashOptions = {}): AstroIntegration {
           vite: {
             plugins: [
               {
-                name: 'anify-dash-virtual-config',
+                name: 'dash-virtual-config',
                 resolveId(id) {
                   if (id === VIRTUAL_CONFIG_ID) return RESOLVED_VIRTUAL_CONFIG_ID;
                 },
@@ -55,38 +57,42 @@ export function anifyDash(options: AnifyDashOptions = {}): AstroIntegration {
           entrypoint: resolveEntry('./DashShell.astro'),
         });
 
-        // Server-side API endpoints (HttpOnly session cookie + optional DashHostBridge)
-        injectRoute({
-          pattern: dashPath(base, '/_api/bootstrap'),
-          entrypoint: resolveEntry('./api/bootstrap.ts'),
-        });
-        injectRoute({
-          pattern: dashPath(base, '/_api/auth'),
-          entrypoint: resolveEntry('./api/auth.ts'),
-        });
-        injectRoute({
-          pattern: dashPath(base, '/_api/profile'),
-          entrypoint: resolveEntry('../routes/api/profile.ts'),
-        });
-        injectRoute({
-          pattern: dashPath(base, '/_api/domains'),
-          entrypoint: resolveEntry('../routes/api/domains.ts'),
-        });
-        injectRoute({
-          pattern: dashPath(base, '/_api/modules'),
-          entrypoint: resolveEntry('../routes/api/modules.ts'),
-        });
-        injectRoute({
-          pattern: dashPath(base, '/_api/export'),
-          entrypoint: resolveEntry('../routes/api/export.ts'),
-        });
-        injectRoute({
-          pattern: dashPath(base, '/_api/upload'),
-          entrypoint: resolveEntry('../routes/api/upload.ts'),
-        });
+        if (injectDefaultApiRoutes) {
+          injectRoute({
+            pattern: dashPath(base, '/_api/bootstrap'),
+            entrypoint: resolveEntry('./api/bootstrap.ts'),
+          });
+          injectRoute({
+            pattern: dashPath(base, '/_api/auth'),
+            entrypoint: resolveEntry('./api/auth.ts'),
+          });
+          injectRoute({
+            pattern: dashPath(base, '/_api/profile'),
+            entrypoint: resolveEntry('../routes/api/profile.ts'),
+          });
+          injectRoute({
+            pattern: dashPath(base, '/_api/domains'),
+            entrypoint: resolveEntry('../routes/api/domains.ts'),
+          });
+          injectRoute({
+            pattern: dashPath(base, '/_api/modules'),
+            entrypoint: resolveEntry('../routes/api/modules.ts'),
+          });
+          injectRoute({
+            pattern: dashPath(base, '/_api/export'),
+            entrypoint: resolveEntry('../routes/api/export.ts'),
+          });
+          injectRoute({
+            pattern: dashPath(base, '/_api/upload'),
+            entrypoint: resolveEntry('../routes/api/upload.ts'),
+          });
+        }
       },
     },
   };
 }
 
-export default anifyDash;
+/** @deprecated Use dashIntegration */
+export const anifyDash = dashIntegration;
+
+export default dashIntegration;

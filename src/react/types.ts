@@ -122,12 +122,32 @@ export interface DashBrandInfo {
   logoUrl?: string;
 }
 
+export interface DashNavSubItem {
+  subpath: string;
+  label: string;
+  icon: DashPageIcon;
+}
+
+export interface DashNavItem {
+  subpath: string;
+  label: string;
+  icon: DashPageIcon;
+  children?: DashNavSubItem[];
+}
+
+export interface DashNavGroup {
+  label: string;
+  items: DashNavItem[];
+}
+
 export interface DashBootstrapData {
   user: PublicUserRecord | null;
   brand: DashBrandInfo;
   userSettings: DashUserSettings;
   services: UserServiceItem[];
   modules: DashFeatureModule[];
+  /** Optional sidebar navigation structure supplied by the host backend */
+  navGroups?: DashNavGroup[];
   apiReady: boolean;
 }
 
@@ -136,6 +156,13 @@ export interface DashAuthResult {
   user?: PublicUserRecord;
   pendingApproval?: boolean;
   error?: string;
+}
+
+export interface DashNavExtension {
+  subpath: string;
+  label: string;
+  icon: DashPageIcon;
+  group?: string;
 }
 
 export interface DashAdapter {

@@ -50,8 +50,9 @@ export function DashAuthView({
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  const brandName = brand.storeName?.trim() || 'Anify';
-  const logoUrl = brand.logoUrl || '/logo.png';
+  const brandName = brand.storeName?.trim() || 'Dashboard';
+  const brandInitial = brandName.slice(0, 1).toUpperCase();
+  const logoUrl = brand.logoUrl?.trim() || '';
   const nextLocale: DashLocale = locale === 'en' ? 'vi' : 'en';
 
   const loginMethodLabels: Record<string, string> = {
@@ -129,7 +130,11 @@ export function DashAuthView({
       <aside className="adash-auth-aside">
         <div className="adash-aside-top">
           <a href={homeUrl || '#'} className="adash-aside-brand">
-            <img src={logoUrl} alt={brandName} className="adash-brand-logo" width={34} height={34} />
+            {logoUrl ? (
+              <img src={logoUrl} alt={brandName} className="adash-brand-logo" width={34} height={34} />
+            ) : (
+              <span className="adash-brand-mark" aria-hidden="true">{brandInitial}</span>
+            )}
             <span className="adash-brand-name">{brandName}</span>
           </a>
         </div>
@@ -140,7 +145,7 @@ export function DashAuthView({
         </div>
 
         <div className="adash-aside-foot">
-          <span>{brand.primaryDomain || 'anify.vn'}</span>
+          <span>{brand.primaryDomain || ''}</span>
           <span>&copy; {new Date().getFullYear()} {brandName}</span>
         </div>
       </aside>

@@ -110,11 +110,33 @@ export interface DashBrandInfo {
  * when `@anify/dash` is embedded under a prefix like `/dash`.
  * In standalone mode (`dash.anify.vn`), this is omitted and built-in API defaults are used.
  */
+export interface DashNavSubItem {
+  subpath: string;
+  label: string;
+  icon: DashPageIcon;
+}
+
+export interface DashNavItem {
+  subpath: string;
+  label: string;
+  icon: DashPageIcon;
+  children?: DashNavSubItem[];
+}
+
+export interface DashNavGroup {
+  label: string;
+  items: DashNavItem[];
+}
+
 export interface DashHostBridge {
   getBrandInfo?: () => Promise<DashBrandInfo>;
   loadUserSettings?: () => Promise<DashUserSettings>;
   loadFeatureModules?: () => Promise<DashFeatureModule[]>;
   saveFeatureModules?: (modules: Record<string, boolean>) => Promise<Record<string, boolean>>;
+  getNavGroups?: (ctx: {
+    services: UserServiceItem[];
+    modules: DashFeatureModule[];
+  }) => Promise<DashNavGroup[]> | DashNavGroup[];
   /** Optional local-mode fallbacks when ANIFY_API_URL is not configured */
   localFindUserById?: (userId: string) => Promise<PublicUserRecord | null>;
   localLogin?: (

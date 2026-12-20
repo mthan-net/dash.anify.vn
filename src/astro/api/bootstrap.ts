@@ -22,17 +22,23 @@ export const GET: APIRoute = async ({ locals, url }) => {
     currentUser ? loadDashFeatureModules(host, currentUser) : Promise.resolve([]),
   ]);
 
+  const navGroups =
+    currentUser && host?.getNavGroups
+      ? await host.getNavGroups({ services, modules })
+      : [];
+
   const payload: DashBootstrapData = {
     user: currentUser,
     brand: {
-      storeName: brandInfo.storeName || dashConfig.brandName || 'Anify',
+      storeName: brandInfo.storeName || dashConfig.brandName || 'Dashboard',
       tagline: brandInfo.tagline || '',
       primaryDomain: getPrimaryDomain() || url.hostname,
-      logoUrl: '/logo.png',
+      logoUrl: dashConfig.logoUrl || undefined,
     },
     userSettings,
     services,
     modules,
+    navGroups,
     apiReady: isAnifyApiEnabled() && Boolean(locals.userApiToken),
   };
 

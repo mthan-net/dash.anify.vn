@@ -28,7 +28,7 @@ export const DEFAULT_FALLBACK_SERVICES: UserServiceItem[] = [
     id: 'srv_website',
     slug: 'website',
     name: 'Website',
-    summary: 'Khởi tạo và vận hành website trên hạ tầng Anify',
+    summary: 'Khởi tạo và vận hành website cho workspace',
     description: '',
     category: 'core',
     icon: 'globe',
@@ -145,21 +145,31 @@ function buildModulesFromUser(user: PublicUserRecord | null): DashFeatureModule[
   }));
 }
 
-export interface DirectApiAdapterOptions {
+export interface RestApiAdapterOptions {
+  /** Base URL of any compatible REST API (e.g. 'https://api.example.com' or '/api') */
   apiUrl: string;
+  /** Optional API version prefix (default '/v1', pass '' if your API has no version prefix) */
+  apiPrefix?: string;
   brand?: Partial<DashBrandInfo>;
   tokenStorageKey?: string;
   getToken?: () => string | null;
   setToken?: (token: string | null) => void;
 }
 
+/** @deprecated Use RestApiAdapterOptions */
+export type DirectApiAdapterOptions = RestApiAdapterOptions;
+
 /**
- * Direct API adapter for standalone web (`dash.anify.vn`) and desktop apps (`anibots`).
- * Talks directly to `ANIFY_API_URL/v1/*` with a Bearer token — zero server-side Astro dependency.
+ * Neutral REST API adapter for standalone web apps and desktop apps.
+ * Talks directly to `${apiUrl}${apiPrefix}/*` with a Bearer token.
  */
-export function createAnifyApiAdapter(options: DirectApiAdapterOptions): DashAdapter {
+export function createRestApiAdapter(options: RestApiAdapterOptions): DashAdapter {
   const apiUrl = options.apiUrl.trim().replace(/\/+$/, '');
-  const storageKey = options.tokenStorageKey || 'anify_dash_api_token';
+  const apiPrefix =
+    options.apiPrefix === undefined
+      ? '/v1'
+      : options.apiPrefix.trim().replace(/\/+$/, '');
+  const storageKey = options.tokenStorageKey || 'dash_api_token';
 
   const getToken = (): string | null => {
     if (options.getToken) return options.getToken();
@@ -184,12 +194,12 @@ export function createAnifyApiAdapter(options: DirectApiAdapterOptions): DashAda
   };
 
   const brand: DashBrandInfo = {
-    storeName: options.brand?.storeName || 'Anify',
+    storeName: options.brand?.storeName || 'Dashboard',
     tagline: options.brand?.tagline || '',
     primaryDomain:
       options.brand?.primaryDomain ||
-      (typeof window !== 'undefined' ? window.location.hostname : 'dash.anify.vn'),
-    logoUrl: options.brand?.logoUrl || '/logo.png',
+      (typeof window !== 'undefined' ? window.location.hostname : ''),
+    logoUrl: options.brand?.logoUrl,
   };
 
   async function req<T = Record<string, unknown>>(
@@ -201,7 +211,7 @@ export function createAnifyApiAdapter(options: DirectApiAdapterOptions): DashAda
       return {
         ok: false,
         status: 503,
-        data: { error: 'ANIFY_API_URL chưa được cấu hình.' } as T & { error: string },
+        data: { error: 'API URL chưa được cấu hình.' } as T & { error: string },
       };
     }
     const headers = new Headers(init.headers);
@@ -213,7 +223,7 @@ export function createAnifyApiAdapter(options: DirectApiAdapterOptions): DashAda
     if (token) headers.set('Authorization', `Bearer ${token}`);
 
     const clean = path.startsWith('/') ? path : `/${path}`;
-    const res = await fetch(`${apiUrl}/v1${clean}`, { ...init, headers });
+    const res = await fetch(`${apiUrl}${apiPrefix}${clean}`, { ...init, headers });
     const text = await res.text();
     let parsed: Record<string, unknown> = {};
     if (text) {
@@ -368,12 +378,28 @@ export function createAnifyApiAdapter(options: DirectApiAdapterOptions): DashAda
   };
 }
 
+export interface SameOriginApiAdapterOptions {
+  /** Mount prefix for default `${basePath}/_api/*` endpoints (default '/dash') */
+  basePath?: string;
+  /** Override the API base path directly (e.g. '/api/dash' instead of '${basePath}/_api') */
+  apiBasePath?: string;
+}
+
 /**
- * Same-origin adapter for embedded mode inside `anify.vn` (`/dash/_api/*`).
- * Uses HttpOnly `user_session` cookies and `DashHostBridge` on the server.
+ * Same-origin adapter for any host web app with its own internal API endpoints.
+ * Uses same-origin cookies/session — works with Astro, Next.js, Express, etc.
  */
-export function createSameOriginApiAdapter(basePath = '/dash'): DashAdapter {
-  const api = (endpoint: string) => dashApiPath(basePath, endpoint);
+export function createSameOriginApiAdapter(
+  optionsOrBasePath: string | SameOriginApiAdapterOptions = '/dash',
+): DashAdapter {
+  const opts: SameOriginApiAdapterOptions =
+    typeof optionsOrBasePath === 'string' ? { basePath: optionsOrBasePath } : optionsOrBasePath;
+  const basePath = opts.basePath ?? '/dash';
+  const customApiBase = opts.apiBasePath?.trim().replace(/\/+$/, '');
+  const api = (endpoint: string) => {
+    const clean = endpoint.replace(/^\/+/, '');
+    return customApiBase ? `${customApiBase}/${clean}` : dashApiPath(basePath, clean);
+  };
 
   return {
     async getBootstrap() {
@@ -484,3 +510,6 @@ export function createSameOriginApiAdapter(basePath = '/dash'): DashAdapter {
     },
   };
 }
+
+/** @deprecated Use createRestApiAdapter */
+export const createAnifyApiAdapter = createRestApiAdapter;

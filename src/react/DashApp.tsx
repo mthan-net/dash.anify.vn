@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { dashPath, normalizeBasePath, stripBasePath } from '../lib/config';
 import { DASH_SKINS, type ThemePref } from './ColorSchemePicker';
 import { DashAuthView } from './DashAuthView';
@@ -14,6 +14,8 @@ import type {
   DashBootstrapData,
   DashFeatureModule,
   DashLocale,
+  DashNavExtension,
+  DashNavGroup,
   DashPageIcon,
   DashRoutingMode,
   PublicUserRecord,
@@ -21,20 +23,30 @@ import type {
 
 export interface DashAppProps {
   adapter: DashAdapter;
-  /** Mount prefix for history routing: '' for standalone root, '/dash' for anify.vn */
+  /** Mount prefix for history routing: '' for standalone root, '/dash' for embedded web */
   basePath?: string;
-  /** 'history' for web (dash.anify.vn & anify.vn/dash), 'memory' for desktop apps (anibots) */
+  /** 'history' for web apps, 'memory' for desktop/embedded apps */
   routing?: DashRoutingMode;
   /** Initial subpath when using memory routing (default '/') */
   initialPath?: string;
-  /** Home button link (omit in desktop mode to hide the Home button) */
+  /** Home button link (omit to hide the Home button) */
   homeUrl?: string;
-  /** Set true when mounted inside a desktop app container (uses height: 100% instead of 100vh) */
+  /** Set true when mounted inside a container/desktop app (uses height: 100% instead of 100vh) */
   embedded?: boolean;
   /** Optional SSR-preloaded bootstrap data to avoid initial loading flicker */
   initialBootstrap?: DashBootstrapData | null;
   /** Optional initial locale */
   initialLocale?: DashLocale;
+  /** Sidebar navigation groups supplied by the consumer (empty by default) */
+  navGroups?: DashNavGroup[];
+  /** Optional extra sidebar navigation items appended to navGroups */
+  extraNavItems?: DashNavExtension[];
+  /** Optional custom page renderer for host-specific routes (return null to fall back to built-in pages) */
+  renderCustomPage?: (context: {
+    subPath: string;
+    user: PublicUserRecord;
+    navigate: (subpath: string) => void;
+  }) => ReactNode | null;
   /** Optional callback when route changes */
   onRouteChange?: (subpath: string) => void;
 }
@@ -94,6 +106,9 @@ export function DashApp({
   embedded = false,
   initialBootstrap = null,
   initialLocale,
+  navGroups: propNavGroups,
+  extraNavItems,
+  renderCustomPage,
   onRouteChange,
 }: DashAppProps) {
   const basePath = normalizeBasePath(rawBasePath);
@@ -260,32 +275,73 @@ export function DashApp({
 
   const effectivePath =
     subPath === '/login' || subPath === '/register' ? '/' : subPath;
-  const meta = getSectionMeta(effectivePath, t);
 
-  let pageNode = <OverviewPage user={bootstrap.user} />;
-  if (effectivePath === '/profile' || effectivePath.startsWith('/profile/')) {
-    pageNode = (
-      <ProfilePage
-        user={bootstrap.user}
-        locale={locale}
-        adapter={adapter}
-        onUserUpdated={handleUserUpdated}
-      />
-    );
-  } else if (effectivePath === '/domains' || effectivePath.startsWith('/domains/')) {
-    pageNode = <DomainsPage apiReady={bootstrap.apiReady} adapter={adapter} />;
-  } else if (effectivePath === '/modules' || effectivePath.startsWith('/modules/')) {
-    pageNode = (
-      <ModulesPage
-        modules={bootstrap.modules}
-        services={bootstrap.services}
-        adapter={adapter}
-        onModulesChange={handleModulesChange}
-        onNavigate={navigate}
-      />
-    );
-  } else if (effectivePath === '/orders' || effectivePath.startsWith('/orders/')) {
-    pageNode = <OrdersPage locale={locale} />;
+  const baseGroups: DashNavGroup[] = propNavGroups ?? bootstrap.navGroups ?? [];
+  const mergedNavGroups: DashNavGroup[] = [...baseGroups.map((g) => ({ ...g, items: [...g.items] }))];
+  if (extraNavItems && extraNavItems.length > 0) {
+    for (const ext of extraNavItems) {
+      const groupLabel = ext.group?.trim() || '';
+      let group = mergedNavGroups.find((g) => g.label === groupLabel);
+      if (!group) {
+        group = { label: groupLabel, items: [] };
+        mergedNavGroups.push(group);
+      }
+      group.items.push({ subpath: ext.subpath, label: ext.label, icon: ext.icon });
+    }
+  }
+
+  let matchedNav: { label: string; icon: DashPageIcon } | null = null;
+  for (const g of mergedNavGroups) {
+    for (const item of g.items) {
+      if (effectivePath === item.subpath || (item.subpath !== '/' && effectivePath.startsWith(`${item.subpath}/`))) {
+        matchedNav = { label: item.label, icon: item.icon };
+      }
+      if (item.children) {
+        for (const child of item.children) {
+          if (effectivePath === child.subpath || effectivePath.startsWith(`${child.subpath}/`)) {
+            matchedNav = { label: child.label, icon: child.icon };
+          }
+        }
+      }
+    }
+  }
+
+  const meta = matchedNav
+    ? { title: matchedNav.label, icon: matchedNav.icon, compact: effectivePath === '/orders' }
+    : getSectionMeta(effectivePath, t);
+
+  const customNode = renderCustomPage?.({
+    subPath: effectivePath,
+    user: bootstrap.user,
+    navigate,
+  });
+
+  let pageNode: ReactNode = customNode ?? <OverviewPage user={bootstrap.user} />;
+  if (customNode === null || customNode === undefined) {
+    if (effectivePath === '/profile' || effectivePath.startsWith('/profile/')) {
+      pageNode = (
+        <ProfilePage
+          user={bootstrap.user}
+          locale={locale}
+          adapter={adapter}
+          onUserUpdated={handleUserUpdated}
+        />
+      );
+    } else if (effectivePath === '/domains' || effectivePath.startsWith('/domains/')) {
+      pageNode = <DomainsPage apiReady={bootstrap.apiReady} adapter={adapter} />;
+    } else if (effectivePath === '/modules' || effectivePath.startsWith('/modules/')) {
+      pageNode = (
+        <ModulesPage
+          modules={bootstrap.modules}
+          services={bootstrap.services}
+          adapter={adapter}
+          onModulesChange={handleModulesChange}
+          onNavigate={navigate}
+        />
+      );
+    } else if (effectivePath === '/orders' || effectivePath.startsWith('/orders/')) {
+      pageNode = <OrdersPage locale={locale} />;
+    }
   }
 
   return (
@@ -297,8 +353,7 @@ export function DashApp({
         compact={meta.compact}
         user={bootstrap.user}
         brand={bootstrap.brand}
-        services={bootstrap.services}
-        modules={bootstrap.modules}
+        navGroups={mergedNavGroups}
         locale={locale}
         themePref={themePref}
         resolvedTheme={resolvedTheme}

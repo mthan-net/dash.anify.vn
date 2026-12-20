@@ -1,7 +1,7 @@
 {
   "name": "@anify/dash",
   "version": "0.2.0",
-  "description": "Anify User Dashboard — Pure React 19 UI core for standalone web (Vite), embedded Astro (/dash), and desktop apps (Anibots)",
+  "description": "Vendor-neutral React 19 User Dashboard UI — standalone Vite SPA, embeddable React component, and Astro integration",
   "type": "module",
   "exports": {
     ".": "./src/react/index.ts",

@@ -8,7 +8,7 @@ const DEFAULT_FALLBACK_SERVICES: UserServiceItem[] = [
     id: 'srv_website',
     slug: 'website',
     name: 'Website',
-    summary: 'Khởi tạo và vận hành website trên hạ tầng Anify',
+    summary: 'Khởi tạo và vận hành website cho workspace',
     description: '',
     category: 'core',
     icon: 'globe',
