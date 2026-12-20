@@ -131,27 +131,6 @@ export function DashLayout({
                         <DashIcon name={item.icon} />
                         <span>{item.label}</span>
                       </button>
-                      {item.children && item.children.length > 0 && (
-                        <ul className="adash-nav-sublist">
-                          {item.children.map((child) => {
-                            const isChildActive =
-                              subPath === child.subpath || subPath.startsWith(`${child.subpath}/`);
-                            return (
-                              <li key={child.subpath}>
-                                <button
-                                  type="button"
-                                  className={`adash-nav-sublink${isChildActive ? ' active' : ''}`}
-                                  aria-current={isChildActive ? 'page' : undefined}
-                                  onClick={() => navigate(child.subpath)}
-                                >
-                                  <DashIcon name={child.icon} />
-                                  <span>{child.label}</span>
-                                </button>
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      )}
                     </li>
                   );
                 })}

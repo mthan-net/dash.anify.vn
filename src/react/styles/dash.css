@@ -135,7 +135,7 @@
 }
 
 .adash-sidebar {
-  width: 244px;
+  width: 180px;
   flex-shrink: 0;
   background: var(--bg-surface);
   border-right: 1px solid var(--border);
@@ -231,8 +231,7 @@
   color: var(--ink-3);
 }
 
-.adash-nav-list,
-.adash-nav-sublist {
+.adash-nav-list {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -241,14 +240,7 @@
   gap: 2px;
 }
 
-.adash-nav-sublist {
-  margin: 3px 0 4px 14px;
-  padding-left: 10px;
-  border-left: 1px solid var(--border);
-}
-
-.adash-nav-link,
-.adash-nav-sublink {
+.adash-nav-link {
   width: 100%;
   display: flex;
   align-items: center;
@@ -266,26 +258,18 @@
   transition: background-color 120ms ease, color 120ms ease;
 }
 
-.adash-nav-sublink {
-  padding: 6px 9px;
-  font-size: 12.5px;
-}
-
-.adash-nav-link svg,
-.adash-nav-sublink svg {
+.adash-nav-link svg {
   width: 15px;
   height: 15px;
   flex-shrink: 0;
 }
 
-.adash-nav-link:hover,
-.adash-nav-sublink:hover {
+.adash-nav-link:hover {
   background: var(--bg-subtle);
   color: var(--ink);
 }
 
-.adash-nav-link.active,
-.adash-nav-sublink.active {
+.adash-nav-link.active {
   background: var(--accent-soft);
   color: var(--accent-ink);
   font-weight: 600;
@@ -297,7 +281,6 @@
 
 .adash-sidebar-footer {
   padding: 10px;
-  border-top: 1px solid var(--border);
 }
 
 .adash-user-menu {
@@ -307,10 +290,8 @@
 .adash-user-card {
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 7px 8px;
-  border-radius: 8px;
-  background: var(--bg-subtle);
+  gap: 8px;
+  padding: 4px 2px;
 }
 
 .adash-user-avatar {
@@ -351,6 +332,11 @@
   text-overflow: ellipsis;
 }
 
+.adash-user-gear-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
 .adash-gear-btn {
   width: 28px;
   height: 28px;
@@ -365,7 +351,7 @@
 }
 
 .adash-gear-btn:hover {
-  background: var(--bg-surface);
+  background: var(--bg-subtle);
   color: var(--ink);
 }
 
@@ -377,8 +363,8 @@
 .adash-user-dropdown-wrap {
   position: absolute;
   left: 0;
-  right: 0;
   bottom: calc(100% + 8px);
+  width: 224px;
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
