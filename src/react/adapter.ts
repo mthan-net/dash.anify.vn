@@ -22,7 +22,7 @@ export const DEFAULT_DASH_OPTIONS: ResolvedDashOptions = {
   defaultLanguage: 'en',
   showThemePicker: true,
   showLanguageSwitcher: true,
-  showExportButton: true,
+  showExportButton: false,
   defaultScheme: 'default',
   defaultLocale: 'en',
 };

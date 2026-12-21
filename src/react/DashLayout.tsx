@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ColorSchemePicker, type ThemePref } from './ColorSchemePicker';
+import { DashHeaderRightSlot, useDashHeaderRightItems } from './DashHeaderContext';
 import { createTranslator, SUPPORTED_LOCALES } from './i18n';
 import { DashIcon } from './icons';
 import type {
@@ -24,6 +25,7 @@ interface DashLayoutProps {
   scheme: string;
   homeUrl?: string;
   exportUrl?: string | null;
+  headerRight?: ReactNode;
   showThemePicker?: boolean;
   showLanguageSwitcher?: boolean;
   onNavigate: (subpath: string) => void;
@@ -48,6 +50,7 @@ export function DashLayout({
   scheme,
   homeUrl,
   exportUrl,
+  headerRight,
   showThemePicker = true,
   showLanguageSwitcher = true,
   onNavigate,
@@ -61,6 +64,11 @@ export function DashLayout({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
+  const registeredHeaderItems = useDashHeaderRightItems();
+  const hasCustomHeaderRight =
+    registeredHeaderItems.length > 0 ||
+    (headerRight !== null && headerRight !== undefined && headerRight !== false);
+  const hasBuiltinHeaderRight = Boolean(exportUrl || homeUrl || showThemePicker);
 
   useEffect(() => {
     if (!userMenuOpen) return;
@@ -265,6 +273,10 @@ export function DashLayout({
           </div>
 
           <div className="adash-topbar-right">
+            <DashHeaderRightSlot extra={headerRight} />
+            {hasCustomHeaderRight && hasBuiltinHeaderRight && (
+              <span className="adash-topbar-divider" aria-hidden="true" />
+            )}
             {exportUrl && (
               <a
                 href={exportUrl}

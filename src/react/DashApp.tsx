@@ -3,6 +3,7 @@ import { dashPath, normalizeBasePath, stripBasePath } from '../lib/config';
 import { createDashApiAdapter, resolveDashOptions } from './adapter';
 import { DASH_SKINS, type ThemePref } from './ColorSchemePicker';
 import { DashAuthView } from './DashAuthView';
+import { DashHeaderProvider } from './DashHeaderContext';
 import { DashLayout } from './DashLayout';
 import { createTranslator, persistLocale, readInitialLocale, readSavedLocale } from './i18n';
 import { DomainsPage } from './pages/DomainsPage';
@@ -66,6 +67,8 @@ export interface DashAppProps {
     user: PublicUserRecord;
     navigate: (subpath: string) => void;
   }) => ReactNode | null;
+  /** Optional extra node rendered on the right side of the topbar (can also register dynamically via useDashHeaderRight) */
+  headerRight?: ReactNode;
   /** Optional callback when route changes */
   onRouteChange?: (subpath: string) => void;
 }
@@ -149,6 +152,7 @@ export function DashApp({
   navGroups: propNavGroups,
   extraNavItems,
   renderCustomPage,
+  headerRight,
   onRouteChange,
 }: DashAppProps) {
   const adapter = useMemo(
@@ -496,31 +500,34 @@ export function DashApp({
   }
 
   return (
-    <div {...rootAttrs}>
-      <DashLayout
-        subPath={effectivePath}
-        sectionTitle={meta.title}
-        sectionIcon={meta.icon}
-        compact={meta.compact}
-        user={bootstrap.user}
-        brand={bootstrap.brand}
-        navGroups={mergedNavGroups}
-        locale={locale}
-        themePref={themePref}
-        resolvedTheme={resolvedTheme}
-        scheme={scheme}
-        homeUrl={homeUrl}
-        exportUrl={resolvedOptions.showExportButton ? (adapter.getExportUrl?.() ?? null) : null}
-        showThemePicker={resolvedOptions.showThemePicker}
-        showLanguageSwitcher={resolvedOptions.showLanguageSwitcher}
-        onNavigate={navigate}
-        onLocaleChange={handleLocaleChange}
-        onThemePrefChange={handleThemePrefChange}
-        onSchemeChange={handleSchemeChange}
-        onLogout={handleLogout}
-      >
-        {pageNode}
-      </DashLayout>
-    </div>
+    <DashHeaderProvider>
+      <div {...rootAttrs}>
+        <DashLayout
+          subPath={effectivePath}
+          sectionTitle={meta.title}
+          sectionIcon={meta.icon}
+          compact={meta.compact}
+          user={bootstrap.user}
+          brand={bootstrap.brand}
+          navGroups={mergedNavGroups}
+          locale={locale}
+          themePref={themePref}
+          resolvedTheme={resolvedTheme}
+          scheme={scheme}
+          homeUrl={homeUrl}
+          exportUrl={resolvedOptions.showExportButton ? (adapter.getExportUrl?.() ?? null) : null}
+          headerRight={headerRight}
+          showThemePicker={resolvedOptions.showThemePicker}
+          showLanguageSwitcher={resolvedOptions.showLanguageSwitcher}
+          onNavigate={navigate}
+          onLocaleChange={handleLocaleChange}
+          onThemePrefChange={handleThemePrefChange}
+          onSchemeChange={handleSchemeChange}
+          onLogout={handleLogout}
+        >
+          {pageNode}
+        </DashLayout>
+      </div>
+    </DashHeaderProvider>
   );
 }

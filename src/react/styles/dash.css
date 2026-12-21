@@ -476,6 +476,20 @@
   gap: 8px;
 }
 
+.adash-topbar-custom {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.adash-topbar-divider {
+  width: 1px;
+  height: 18px;
+  background: var(--border);
+  flex-shrink: 0;
+}
+
 .adash-mobile-menu-btn {
   display: none;
   width: 34px;

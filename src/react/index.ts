@@ -12,6 +12,13 @@ export {
   type DirectApiAdapterOptions,
 } from './adapter';
 export { DashLayout } from './DashLayout';
+export {
+  DashHeaderProvider,
+  useDashHeaderRegistry,
+  useDashHeaderRight,
+  type DashHeaderItem,
+  type DashHeaderRegistry,
+} from './DashHeaderContext';
 export { DashAuthView } from './DashAuthView';
 export { ColorSchemePicker, DASH_SKINS, type ThemePref } from './ColorSchemePicker';
 export { DashIcon } from './icons';
